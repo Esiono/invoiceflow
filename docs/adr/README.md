@@ -4,6 +4,8 @@
 |---|---|---|
 | [0001](0001-region-and-claude-endpoint.md) | Region us-east-2 (project-assigned) and the bedrock-mantle Messages API | Accepted |
 | [0002](0002-api-key-storage.md) | Anthropic API key in SSM Parameter Store | Accepted |
+| [0003](0003-deterministic-cfdi-parse-first.md) | Parse the CFDI XML deterministically before any LLM call | Accepted |
+| [0004](0004-eval-design.md) | Eval design: XML ground truth, synthetic + scanned + private sets | Accepted |
 
-Planned: Step Functions Standard vs SQS chain; agent proposes / executor writes; CFDI XML parse
-before any LLM call; Claude API for batch and server tools; Secrets Manager for QuickBooks tokens.
+Planned: Step Functions Standard vs SQS chain; agent proposes / executor writes; Claude API for
+batch and server tools; Secrets Manager for QuickBooks tokens.
