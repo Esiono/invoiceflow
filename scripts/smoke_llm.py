@@ -7,6 +7,7 @@ import json
 import sys
 
 import anthropic
+from botocore.exceptions import BotoCoreError, ClientError
 
 from invoiceflow import config
 from invoiceflow.llm.client import LLMError, complete, make_client
@@ -71,6 +72,19 @@ def main() -> int:
                         "error": type(e).__name__,
                         "status": e.status_code,
                         "message": str(e)[:300],
+                    }
+                )
+            )
+        except (BotoCoreError, ClientError, RuntimeError) as e:
+            # AWS side: missing/expired `aws login` credentials, or SSM parameter not found.
+            failures += 1
+            print(
+                json.dumps(
+                    {
+                        "provider": provider,
+                        "error": type(e).__name__,
+                        "message": str(e)[:300],
+                        "hint": "Run `bash scripts/aws_login.sh`, then retry.",
                     }
                 )
             )
