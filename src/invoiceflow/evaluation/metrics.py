@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -99,6 +100,10 @@ class Report:
     latency_ms_p50: int = 0
     fallbacks: int = 0
     failures: list[str] = field(default_factory=list)
+    # Distinct error messages and how many documents hit each one, so a failed run explains itself.
+    error_messages: dict[str, int] = field(default_factory=dict)
+    # True when the runner stopped because the same error kept repeating (e.g. no API credit).
+    stopped_early: bool = False
 
     @property
     def cost_usd_per_doc(self) -> Decimal:
@@ -119,4 +124,5 @@ def aggregate(approach: str, dataset: str, scores: list[DocScore]) -> Report:
         line_item_score=sum(s.line_items for s in scores) / n if n else 0.0,
         errors=sum(1 for s in scores if s.error),
         failures=[s.doc_id for s in scores if not s.header_exact][:20],
+        error_messages=dict(Counter(s.error[:300] for s in scores if s.error).most_common(5)),
     )

@@ -13,7 +13,7 @@ import json
 import statistics
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -130,6 +130,12 @@ def _run_one(approach: Approach, doc_id: str, truth: Path, pdf: Path) -> _DocRes
     return _DocResult(score, result.cost_usd, latency, result.attempts > 1)
 
 
+# Stop an approach when this many documents in a row fail with the same error. A wrong key,
+# no credit left or an expired login fails every document the same way: continuing only
+# hides the cause under a table of zeros.
+STOP_AFTER_SAME_ERROR = 5
+
+
 def run(
     approach_name: str,
     dataset: Path,
@@ -140,10 +146,23 @@ def run(
 ) -> Report:
     approach = approach or build_approach(approach_name)
     pairs = dataset_pairs(dataset, limit)
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        results = list(pool.map(lambda p: _run_one(approach, *p), pairs))
+    pool = ThreadPoolExecutor(max_workers=max(1, workers))
+    futures = [pool.submit(_run_one, approach, *p) for p in pairs]
+    last_error, streak, stopped = None, 0, False
+    for future in as_completed(futures):
+        error = future.result().score.error
+        streak = streak + 1 if error and error == last_error else int(bool(error))
+        last_error = error
+        if streak >= STOP_AFTER_SAME_ERROR:
+            stopped = True
+            break
+    # On a stop, documents not started yet are cancelled; ones already running finish.
+    pool.shutdown(wait=True, cancel_futures=stopped)
+    results = [f.result() for f in futures if not f.cancelled()]
+    results.sort(key=lambda r: r.score.doc_id)
 
     report = aggregate(approach_name, dataset.name, [r.score for r in results])
+    report.stopped_early = stopped
     report.cost_usd_total = sum((r.cost for r in results), Decimal(0))
     latencies = [r.latency_ms for r in results if r.latency_ms is not None]
     report.latency_ms_p50 = int(statistics.median(latencies)) if latencies else 0
