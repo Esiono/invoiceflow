@@ -33,7 +33,8 @@ Rules:
 - Copy values as printed. Do not calculate or guess. If a field is not on the document, use ""
   for text and "0.00" for money.
 - Money: digits and one dot, two decimals, no currency symbol, no thousands separators.
-- Dates: YYYY-MM-DD.
+- Dates: output YYYY-MM-DD. Mexican invoices (CFDI, RFC, MXN) print numeric dates as
+  DD/MM/YYYY even when the labels are in English: 05/03/2026 is 2026-03-05, not 2026-05-03.
 - tax_total: transferred taxes only (IVA, VAT, sales tax). Do not subtract withholdings.
 - currency: ISO 4217 code (MXN, USD, ...).
 - uuid: the CFDI "folio fiscal" (36 characters) if printed, otherwise "".
