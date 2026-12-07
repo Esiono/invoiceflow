@@ -36,16 +36,17 @@ flowchart LR
 
 ## Milestones
 
-| Milestone | Target date | Output |
-|---|---|---|
-| M0 Foundations | 2026-11-29 | Accounts, budget alarms, CI, metered smoke call |
-| M1 Eval set + baseline | 2026-12-06 | Ground truth from CFDI XML, pdfplumber/regex baseline |
-| M2 Claude extraction | 2026-12-13 | Structured outputs, validation, fallback; model comparison on quality and cost |
-| M3 AWS pipeline | 2026-12-20 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** |
-| M4 Guardrails | 2026-12-27 | PII redaction, injection test set and defenses |
-| M5 Posting agent | 2027-01-03 | Agent proposes bills with read-only tools |
-| M6 Safe writes | 2027-01-10 | Approval gate, idempotent executor, audit chain |
-| M7 Ship pack | 2027-01-15 | **v1.0.0**: README, ADRs, video |
+| Milestone | Target date | Output | Status |
+|---|---|---|---|
+| M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Code done; AWS apply pending |
+| M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
+| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback; model comparison on quality and cost | Next |
+| M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | |
+| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | |
+| M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |
+| M7 Ship pack | 2027-01-17 | **v1.0.0**: README, ADRs, video | |
+
+Walkthroughs (how it works, decisions, interview questions): [docs/walkthrough/](walkthrough/)
 
 ## Key design rules
 - Deterministic first: parse CFDI XML without an LLM when it exists.
