@@ -7,6 +7,7 @@ from invoiceflow.validation.rules import has_critical, validate
 
 def make(**overrides) -> Invoice:
     base = dict(
+        country="MX",
         uuid="6F1C2A7E-1B2C-4D3E-8F90-0A1B2C3D4E5F",
         issuer_tax_id="ABC010101AB1",
         issuer_name="Papeleria del Norte",
@@ -73,3 +74,42 @@ def test_bad_rfc_and_uuid_formats_are_non_critical():
 def test_non_positive_total_is_critical():
     inv = make(subtotal=Decimal(0), tax_total=Decimal(0), total=Decimal(0), line_items=[])
     assert "NON_POSITIVE_TOTAL" in codes(inv)
+
+
+def test_mexican_issuer_billing_in_usd_still_gets_the_rfc_check():
+    """Regression: the check used to depend on currency == MXN, so USD CFDIs skipped it."""
+    assert "TAX_ID_FORMAT" in codes(make(currency="USD", issuer_tax_id="NOT-AN-RFC"))
+
+
+def test_foreign_buyer_generic_rfc_is_valid():
+    assert validate(make(receiver_tax_id="XEXX010101000", receiver_name="ACME INC")) == []
+
+
+def test_cfdi_without_receiver_rfc_is_flagged():
+    assert "TAX_ID_MISSING" in codes(make(receiver_tax_id=""))
+
+
+def us(**overrides) -> Invoice:
+    fields = dict(
+        country="US", uuid=None, issuer_tax_id="12-3456789", receiver_tax_id="", currency="USD"
+    )
+    fields.update(overrides)
+    return make(**fields)
+
+
+def test_us_invoice_without_buyer_tax_id_has_no_issues():
+    assert validate(us()) == []
+
+
+def test_us_invoice_sold_to_a_mexican_buyer_accepts_the_rfc():
+    assert validate(us(receiver_tax_id="ABC010101AB1")) == []
+
+
+def test_us_issuer_needs_an_ein_not_an_rfc():
+    assert "TAX_ID_FORMAT" in codes(us(issuer_tax_id="ABC010101AB1"))
+
+
+def test_unsupported_country_is_flagged_but_not_critical():
+    issues = validate(make(country="CA"))
+    assert "COUNTRY_UNSUPPORTED" in {i.code for i in issues}
+    assert not has_critical(issues)

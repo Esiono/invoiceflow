@@ -13,6 +13,7 @@ from invoiceflow.extraction.schema import Invoice, LineItem
 
 def make(**overrides) -> Invoice:
     base = dict(
+        country="MX",
         uuid="AAAA0000-0000-4000-8000-000000000000",
         issuer_tax_id="ABC010101AB1",
         issuer_name="Papelería del Norte, S.A. de C.V.",

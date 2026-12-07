@@ -17,6 +17,7 @@ from invoiceflow.extraction.claude_extract import (
 from invoiceflow.extraction.result import ExtractionFailed
 
 GOOD = {
+    "country": "mx",
     "uuid": "6f1c2a7e-1b2c-4d3e-8f90-0a1b2c3d4e5f",
     "issuer_tax_id": "ABC010101AB1",
     "issuer_name": "PAPELERIA DEL NORTE",
@@ -140,3 +141,13 @@ def test_effort_is_sent_only_when_set(pdf: Path):
     client = FakeClient(reply(json.dumps(GOOD)))
     ClaudeExtractor(client, "anthropic", "haiku", effort="low")(pdf)
     assert client.messages.calls[0]["output_config"]["effort"] == "low"
+
+
+def test_prompt_and_schema_cover_both_countries():
+    assert "country" in INVOICE_JSON_SCHEMA["required"]
+    for phrase in ("DD/MM/YYYY", "MM/DD/YYYY", "EIN", "sales tax", "MXN on a Mexican invoice"):
+        assert phrase in SYSTEM_PROMPT
+
+
+def test_to_invoice_upper_cases_country():
+    assert to_invoice(GOOD).country == "MX"

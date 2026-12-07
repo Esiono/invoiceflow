@@ -5,7 +5,11 @@ Examples:
   uv run python evals/run_eval.py --approach claude_haiku55 --limit 20 --workers 4   # paid, small
   uv run python evals/run_eval.py --approach claude_haiku55 --approach claude_sonnet55 \
       --approach baseline_regex --limit 40 --workers 4                 # the M2 comparison
-  uv run python evals/run_eval.py --dataset data/private   # real CFDIs: printed, never saved
+  uv run python evals/run_eval.py --dataset data/private   # real invoices: printed, never saved
+
+Datasets (each has a text-PDF set and a scanned copy):
+  synthetic, synthetic_scanned        Mexican CFDIs (ground truth: XML)
+  synthetic_us, synthetic_us_scanned  US invoices (ground truth: JSON)
 
 Paid approaches call Claude and spend credits; use --limit to cap the number of documents.
 """
@@ -26,7 +30,15 @@ from invoiceflow.evaluation.runner import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-SYNTHETIC_DIR = ROOT / "evals" / "data" / "synthetic"
+DATA_DIR = ROOT / "evals" / "data"
+SYNTHETIC_DIR = DATA_DIR / "synthetic"
+SYNTHETIC_US_DIR = DATA_DIR / "synthetic_us"
+DEFAULT_DATASETS = [
+    SYNTHETIC_DIR,
+    DATA_DIR / "synthetic_scanned",
+    SYNTHETIC_US_DIR,
+    DATA_DIR / "synthetic_us_scanned",
+]
 RESULTS_DIR = ROOT / "evals" / "results"
 
 
@@ -36,9 +48,11 @@ def main() -> int:
         "--dataset",
         type=Path,
         action="append",
-        help="Folder of <id>.xml + <id>.pdf pairs. Default: synthetic and synthetic_scanned.",
+        help="Folder of <id>.pdf + <id>.xml or <id>.json. Default: all four synthetic sets.",
     )
-    parser.add_argument("--generate", type=int, default=0, help="Create N synthetic docs first")
+    parser.add_argument(
+        "--generate", type=int, default=0, help="Create N synthetic docs per country first"
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--approach", action="append", choices=ALL_APPROACHES)
     parser.add_argument("--provider", choices=["anthropic", "bedrock"], default="anthropic")
@@ -48,12 +62,13 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.generate:
-        from invoiceflow.evaluation.synthetic import generate  # dev-only dependencies
+        from invoiceflow.evaluation.synthetic import generate, generate_us  # dev-only deps
 
         generate(SYNTHETIC_DIR, args.generate, args.seed)
+        generate_us(SYNTHETIC_US_DIR, args.generate, args.seed)
 
-    datasets = args.dataset or [SYNTHETIC_DIR, SYNTHETIC_DIR.with_name("synthetic_scanned")]
-    names = args.approach or ["xml_oracle", "baseline_regex"]
+    datasets = args.dataset or [d for d in DEFAULT_DATASETS if d.exists()]
+    names = args.approach or ["oracle", "baseline_regex"]
     approaches = {name: build_approach(name, args.provider) for name in names}
     paid = [n for n in names if n in CLAUDE_APPROACHES]
     if paid:

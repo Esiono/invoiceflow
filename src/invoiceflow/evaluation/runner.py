@@ -1,7 +1,9 @@
 """Run one extraction approach over a dataset of XML+PDF pairs and score it.
 
-A dataset is any folder of `<id>.xml` + `<id>.pdf` pairs: the XML is the ground truth,
-the PDF is the input. Synthetic data and your private CFDIs use the same runner.
+A dataset is a folder of `<id>.pdf` inputs, each with a ground-truth file:
+- `<id>.xml`: a Mexican CFDI, parsed by the production parser;
+- `<id>.json`: an `Invoice` saved as JSON (US invoices, which have no legal XML).
+Synthetic data and your private invoices use the same runner.
 Every approach returns an `Extraction` (invoice + cost), so all are compared on the same numbers.
 """
 
@@ -20,6 +22,7 @@ from invoiceflow.evaluation.metrics import DocScore, Report, aggregate, score_do
 from invoiceflow.extraction.baseline import extract_from_pdf
 from invoiceflow.extraction.cfdi_xml import parse_cfdi_file
 from invoiceflow.extraction.result import Extraction, ExtractionFailed
+from invoiceflow.extraction.schema import Invoice
 
 # An approach reads the PDF and returns an Extraction.
 Approach = Callable[[Path], Extraction]
@@ -29,9 +32,31 @@ def _baseline(pdf: Path) -> Extraction:
     return Extraction(extract_from_pdf(pdf), model="regex")
 
 
-def _xml_oracle(pdf: Path) -> Extraction:
-    """Reads the XML instead of the PDF. Must score 100%; proves the harness is correct."""
-    return Extraction(parse_cfdi_file(pdf.with_suffix(".xml")), model="xml")
+TRUTH_SUFFIXES = (".xml", ".json")
+
+
+def truth_path(pdf: Path) -> Path | None:
+    """The ground-truth file next to a PDF, or None."""
+    for suffix in TRUTH_SUFFIXES:
+        candidate = pdf.with_suffix(suffix)
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def load_truth(path: Path) -> Invoice:
+    """XML -> CFDI parser; JSON -> Invoice validated by Pydantic."""
+    if path.suffix == ".xml":
+        return parse_cfdi_file(path)
+    return Invoice.model_validate_json(path.read_bytes())
+
+
+def _oracle(pdf: Path) -> Extraction:
+    """Reads the ground truth instead of the PDF. Must score 100%; proves the harness is correct."""
+    path = truth_path(pdf)
+    if path is None:
+        raise FileNotFoundError(f"no ground truth for {pdf.name}")
+    return Extraction(load_truth(path), model="truth")
 
 
 @dataclass(frozen=True)
@@ -50,7 +75,7 @@ CLAUDE_APPROACHES: dict[str, ClaudeSpec] = {
 }
 OFFLINE_APPROACHES: dict[str, Approach] = {
     "baseline_regex": _baseline,
-    "xml_oracle": _xml_oracle,
+    "oracle": _oracle,
 }
 ALL_APPROACHES = sorted([*OFFLINE_APPROACHES, *CLAUDE_APPROACHES])
 
@@ -71,11 +96,12 @@ def build_approach(name: str, provider: str = "anthropic") -> Approach:
 
 
 def dataset_pairs(dataset: Path, limit: int | None = None) -> list[tuple[str, Path, Path]]:
+    """(doc_id, truth file, pdf) for every PDF that has a ground-truth file."""
     pairs = []
-    for xml in sorted(dataset.glob("*.xml")):
-        pdf = xml.with_suffix(".pdf")
-        if pdf.exists():
-            pairs.append((xml.stem, xml, pdf))
+    for pdf in sorted(dataset.glob("*.pdf")):
+        truth = truth_path(pdf)
+        if truth is not None:
+            pairs.append((pdf.stem, truth, pdf))
     return pairs[:limit] if limit else pairs
 
 
@@ -87,8 +113,8 @@ class _DocResult:
     fallback: bool
 
 
-def _run_one(approach: Approach, doc_id: str, xml: Path, pdf: Path) -> _DocResult:
-    expected = parse_cfdi_file(xml)
+def _run_one(approach: Approach, doc_id: str, truth: Path, pdf: Path) -> _DocResult:
+    expected = load_truth(truth)
     started = time.perf_counter()
     try:
         result = approach(pdf)

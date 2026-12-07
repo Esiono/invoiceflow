@@ -8,6 +8,7 @@
 | [0004](0004-eval-design.md) | Eval design: XML ground truth, synthetic + scanned + private sets | Accepted |
 | [0005](0005-structured-outputs-and-fallback.md) | Structured outputs + business-rule validation + one fallback model | Accepted |
 | [0006](0006-bedrock-runtime-instead-of-mantle.md) | Call Claude on Bedrock through bedrock-runtime, not bedrock-mantle | Accepted |
+| [0007](0007-us-mexico-scope.md) | Scope is US–Mexico cross-border invoices, not Mexico only | Accepted |
 
 Planned: Step Functions Standard vs SQS chain; agent proposes / executor writes; Claude API for
 batch and server tools; Secrets Manager for QuickBooks tokens.

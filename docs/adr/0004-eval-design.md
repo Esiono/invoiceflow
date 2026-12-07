@@ -1,5 +1,7 @@
 # ADR-0004: Eval design: XML ground truth, synthetic + scanned + private sets
 
+> Extended by [ADR-0007](0007-us-mexico-scope.md): US sets use JSON ground truth; `xml_oracle` is now `oracle` and reads either truth file.
+
 Status: accepted (2026-12-06)
 
 ## Context

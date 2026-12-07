@@ -1,23 +1,38 @@
 # Evals
 
-Compare extraction approaches on the same documents, with exact ground truth.
+Compare extraction approaches on the same documents, with exact ground truth, for Mexican
+and US invoices.
 
 ```bash
-uv run python evals/run_eval.py --generate 120          # build synthetic sets, run all approaches
-uv run python evals/run_eval.py --dataset data/private  # your real CFDIs: printed, never saved
+uv run python evals/run_eval.py --generate 120          # build the 4 synthetic sets, run oracle + regex (free)
+uv run python evals/run_eval.py --dataset data/private  # your real invoices: printed, never saved
 ```
 
-- **Ground truth:** each `<id>.xml` (CFDI) is the answer key for `<id>.pdf`.
-- **Datasets:** `synthetic` (text PDFs, 3 layouts), `synthetic_scanned` (image-only),
-  `data/private` (real CFDIs, git-ignored).
-- **Approaches:** `xml_oracle` (must be 100%), `baseline_regex`; Claude tiers are added in M2.
-- **Metrics:** per-field accuracy, share of documents with every header field correct,
-  line-item score, cost per document, latency p50.
-- Results are saved in `results/`. Design: [ADR-0004](../docs/adr/0004-eval-design.md).
+- **Ground truth:** for each `<id>.pdf`, either `<id>.xml` (Mexican CFDI, parsed by the
+  production parser) or `<id>.json` (US invoice: the exact `Invoice` the PDF was drawn from).
+- **Datasets** (120 each, seed 42):
 
-## Latest results (2026-12-06, 120 docs per set)
-| | Text PDFs | Scanned PDFs |
+| Dataset | What | Truth |
 |---|---|---|
-| xml_oracle: all header fields correct | 100% | 100% |
-| baseline_regex: all header fields correct | 99.2% | 0.0% |
-| baseline_regex: line items | 0% | 0% |
+| `synthetic` | Mexican CFDIs, text PDFs, 3 layouts (Spanish and English labels), 20% sold to US buyers | XML |
+| `synthetic_scanned` | Same, image-only (rotated, noise, blur) | XML |
+| `synthetic_us` | US invoices, text PDFs, 3 layouts, EIN, sales tax or exempt, 30% sold to Mexican buyers | JSON |
+| `synthetic_us_scanned` | Same, image-only | JSON |
+| `data/private` | Real invoices (git-ignored) | XML or JSON |
+
+- **Approaches:** `oracle` (reads the truth file; must be 100%), `baseline_regex`, and the Claude
+  tiers (`claude_haiku55`, `claude_sonnet55`, `claude_haiku55_fallback_sonnet55`, `claude_haiku45`).
+- **Metrics:** per-field accuracy (11 header fields, including `country`), share of documents
+  with every header field correct, line-item score, cost per document, latency p50, fallbacks.
+- Results are saved in `results/`. Design: [ADR-0004](../docs/adr/0004-eval-design.md),
+  US–Mexico scope: [ADR-0007](../docs/adr/0007-us-mexico-scope.md).
+
+## Latest free results (2026-12-07, 120 docs per set)
+| All header fields correct | MX text | MX scanned | US text | US scanned |
+|---|---|---|---|---|
+| oracle | 100% | 100% | 100% | 100% |
+| baseline_regex | 98.3% | 0% | 100% | 0% |
+| baseline_regex line items | 0% | 0% | 0% | 0% |
+
+The regex baseline was written for these exact layouts, so 100% on US text PDFs is its best
+case, not proof it generalizes: any new supplier layout needs new patterns. It reads no scans
