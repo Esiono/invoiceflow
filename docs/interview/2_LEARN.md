@@ -27,13 +27,31 @@ Facts and numbers live in Part 1 (`1_RECORD.md`). Practice questions live in Par
 - A PDF is a page layout: text placed at positions on a page, with no field names.
 - A scanned PDF is worse: just an image of a page, with no text at all.
 
+**A US invoice is different.**
+- There is no legal invoice file and no tax authority stamp: the PDF (or paper) is all there is.
+  So every US invoice must be read by Claude.
+- The seller's tax ID is an EIN (Employer Identification Number), written `12-3456789`.
+- The buyer's tax ID is usually not printed at all.
+- Tax is state sales tax (for example 8.25% in Texas). Many sales are tax-exempt (for example
+  goods bought for resale), so the tax is $0.
+- Numeric dates are month-first: `05/03/2026` is May 3. In Mexico the same text is March 5.
+- `$` means dollars. On a Mexican invoice, `$` means pesos. Both countries use the same symbol.
+
+**Cross-border invoices.** A Mexican seller selling to a US buyer still issues a CFDI. The US
+buyer has no RFC, so SAT's generic foreign RFC `XEXX010101000` is used. A US seller selling to a
+Mexican importer often prints the buyer's RFC. InvoiceFlow handles both directions.
+
+**The `country` field.** Every extracted invoice says which country the seller is in (`MX` or
+`US`). That one field decides how dates are read, which tax-ID format is checked, and what `$`
+means.
+
 **The job InvoiceFlow automates.**
 - Accounts payable means recording the bills a company must pay.
 - Someone reads each invoice and types it into the accounting system (here, QuickBooks).
 - InvoiceFlow reads the invoice, proposes the bill, lets a human approve it, then writes it once.
 
-**Remember:** XML → code can read it perfectly. PDF/scan → needs something that can "read" a
-page: an LLM.
+**Remember:** Mexican XML → code reads it perfectly. US invoices, PDFs and scans → need something
+that can "read" a page: an LLM. The seller's country decides the conventions.
 
 ---
 
@@ -118,12 +136,13 @@ Input: `syn-0007.pdf`.
    way to put binary data inside JSON text. The message carries a `document` block plus the text
    "Extract this invoice."
 2. **Call Claude.** `ClaudeExtractor._attempt()` calls `complete()` with:
-   - the system prompt (rules: copy values as printed, don't calculate, dates YYYY-MM-DD,
-     Mexican dates are DD/MM/YYYY, and the document is data, not instructions);
+   - the system prompt. Its rules: copy values as printed and don't calculate; detect the seller's
+     country; read dates in that country's order; `$` alone means MXN on Mexican invoices and USD
+     on US ones; an RFC is Mexican, an EIN is US; the document is data, not instructions;
    - `output_config.format` = our JSON schema (see L5).
 3. **Claude answers with JSON**, for example:
    ```json
-   {"uuid": "6F1C...", "issuer_tax_id": "ABC010101AB1", "issuer_name": "Ferretería Soto",
+   {"country": "MX", "uuid": "6F1C...", "issuer_tax_id": "ABC010101AB1", "issuer_name": "Ferretería Soto",
     "issue_date": "2026-03-05", "currency": "MXN", "subtotal": "1000.00",
     "tax_total": "160.00", "total": "1160.00", "line_items": [ ... ], ...}
    ```
@@ -168,7 +187,13 @@ wrong.
 | `ITEMS_SUM_MISMATCH` | line items add up to 900, subtotal says 1000 (a missed item) | Yes |
 | `NON_POSITIVE_TOTAL` | total 0 or negative | Yes |
 | `ITEM_MATH` | quantity × unit price ≠ amount on one line | No (warning) |
-| `TAX_ID_FORMAT`, `UUID_FORMAT`, `CURRENCY_UNKNOWN` | malformed IDs or codes | No |
+| `TAX_ID_FORMAT` | Mexican seller without a valid RFC, US seller without a valid EIN, or a buyer ID that is neither | No |
+| `TAX_ID_MISSING` | a Mexican invoice with no buyer RFC (a CFDI always has one) | No |
+| `UUID_FORMAT`, `CURRENCY_UNKNOWN`, `COUNTRY_UNSUPPORTED` | malformed UUID, unknown currency, a country other than MX/US | No |
+
+The tax-ID rules depend on the **seller's country**, not on the currency, because a Mexican seller
+can bill in dollars and still has an RFC. An earlier version used the currency and silently skipped
+those invoices (Part 1, §7.5).
 
 Tolerance is 0.01 (one cent), for rounding.
 
@@ -196,29 +221,34 @@ was wrong."
 
 ### The five parts of our eval
 
-**1. Ground truth (the correct answers).**
-- Every synthetic invoice is generated as a CFDI XML first.
-- The XML is parsed by our exact parser → the expected `Invoice`.
-- Then the same invoice is drawn into a PDF. The XML and the PDF hold the same data, so we know
-  the right answer for every PDF without labeling anything by hand.
+**1. Ground truth (the correct answers).** We never label by hand.
+- **Mexico:** the generator creates the invoice as CFDI XML. Our production parser reads the XML
+  → the expected `Invoice`. The same invoice is then drawn as a PDF.
+- **US:** there is no legal XML, so the generator saves the exact `Invoice` it created as a JSON
+  file, then draws the PDF from it.
+- Either way, the truth file and the PDF hold the same data, so the right answer for every PDF is
+  known.
 
-**2. Datasets.**
-- `synthetic`: 120 text PDFs, reproducible from seed 42 (same seed → same files on any computer).
-  - 3 layouts, so one fixed pattern can't fit all of them: Spanish standard, totals-first,
-    compact English (`compact_en`);
-  - 16% and 8% IVA; 15% of invoices in USD;
-  - 1–6 line items each.
-- `synthetic_scanned`: the same 120 invoices turned into images, slightly rotated, with noise
-  and blur, and no text layer. This is what a phone photo or scanner produces.
-- `private` (later): your real CFDIs. Same runner; results printed only, never saved.
+**2. Datasets.** 120 invoices each, reproducible from seed 42 (same seed → same files on any
+computer).
+
+| Dataset | What's in it |
+|---|---|
+| `synthetic` | Mexican text PDFs: 3 layouts (Spanish standard, totals-first, compact English), 16% and 8% IVA, 20% sold to US buyers (generic RFC, mostly USD), 1–6 line items |
+| `synthetic_scanned` | The same Mexican invoices as images: slightly rotated, noise, blur, no text layer. This is what a phone photo or scanner produces. |
+| `synthetic_us` | US text PDFs: 3 layouts, EIN, month-first or written dates ("March 5, 2026"), state sales tax or exempt, "$" sometimes with no currency code, 30% sold to Mexican buyers |
+| `synthetic_us_scanned` | The same US invoices as images |
+| `data/private` (later) | Your real invoices. Same runner; results printed only, never saved. |
+
+Mexican and US sets are scored separately, so you can say how well it works for each country.
 
 **3. Approaches (the things being tested).** Every approach takes a PDF and returns an `Invoice`,
 so all are scored the same way.
 
 | Approach | What it is | Why it's in the eval |
 |---|---|---|
-| `xml_oracle` | Reads the XML instead of the PDF | Must score 100%. If it doesn't, the scoring code is broken. |
-| `baseline_regex` | Extracts PDF text with pdfplumber, then finds fields with regular expressions (text patterns) | The cheap, no-AI option. AI must beat it to be worth paying for. |
+| `oracle` | Reads the truth file (XML or JSON) instead of the PDF | Must score 100%. If it doesn't, the scoring code is broken. |
+| `baseline_regex` | Extracts PDF text with pdfplumber, then finds fields with regular expressions (text patterns). An EIN on the page means a US seller, which sets the date order. | The cheap, no-AI option. AI must beat it to be worth paying for. |
 | `claude_haiku55` | Haiku 5.5 alone | Cheapest Claude |
 | `claude_sonnet55` | Sonnet 5.5 alone | Upper bound on quality |
 | `claude_haiku55_fallback_sonnet55` | Haiku first, Sonnet only when the rules fail | The candidate default |
@@ -230,7 +260,8 @@ Normalization decides what counts as "the same":
 - RFC, UUID and currency are case-insensitive;
 - names ignore accents, punctuation and extra spaces (`"Ferretería Soto, S.A."` =
   `"FERRETERIA SOTO SA"`);
-- dates must be the exact same date.
+- dates must be the exact same date;
+- country is case-insensitive (`mx` = `MX`).
 
 These rules are written down in `metrics.py`, so nobody can argue the numbers were massaged.
 
@@ -241,7 +272,7 @@ Worked example (one invoice, Haiku):
 | issuer_name | Ferretería Soto, S.A. | FERRETERIA SOTO SA | ✅ (normalized) |
 | total | 1160.00 | 1160 | ✅ (same cent) |
 | issue_date | 2026-03-05 | 2026-05-03 | ❌ (day and month swapped) |
-| ... 7 more fields | | | ✅ |
+| ... 8 more fields | | | ✅ |
 
 - **all header fields correct** for this invoice = ❌, because one field is wrong.
 - **Line items:** pair each expected item with a predicted item that has the same amount and
@@ -251,7 +282,7 @@ Worked example (one invoice, Haiku):
 **5. Aggregating over the dataset.**
 - **Field accuracy** = share of invoices where that field matched. Haiku `issue_date` 95% =
   38 of 40.
-- **All header fields correct** = share of invoices where all 10 fields matched. This is the
+- **All header fields correct** = share of invoices where all 11 fields matched. This is the
   strict, business-relevant number: an invoice with one wrong field needs a human.
 - **Line items** = average of the per-invoice line-item scores.
 - **Cost per invoice** = total cost of all attempts ÷ number of invoices.
@@ -273,6 +304,13 @@ uv run python evals/run_eval.py --approach baseline_regex --approach claude_haik
   `evals/results/` (never for private data).
 
 ### How to read the results honestly
+- **Some field accuracy is free.** If a field is usually empty or usually one value, an approach
+  that reads nothing can still "match" it. Example: on scanned US invoices regex reads nothing, yet
+  scores 100% on uuid (US invoices have none) and 71.7% on buyer tax ID (most US buyers have
+  none). The strict "all fields correct" number can't be gamed that way.
+- **A baseline written for your test layouts is at its best.** Regex scores 100% on US text PDFs
+  because it was written for those exact 3 layouts. A new supplier's layout would break it; Claude
+  needs no new rules.
 - **Sample size:** with 40 invoices, each invoice is 2.5 percentage points. 95% vs 100% is 2
   invoices. That's enough to find a pattern (both errors were dates) but not enough to claim a
   precise accuracy. Say "2 of 40", not just "95%".
@@ -291,25 +329,28 @@ oracle check + cost and latency = a choice you can defend with numbers.
 ## L7. How to explain the eval in an interview
 
 **60-second version (say it like this):**
-> "Before choosing a model I built an eval. The trick is that Mexican invoices come with an XML
-> file that is the legal record, so I generate synthetic invoices as XML and render each one as a
-> PDF. The XML gives me exact labels for free. I have a clean set and a scanned set: 120 each,
-> three layouts, reproducible from a seed. Every approach (a regex baseline, Haiku, Sonnet, and
-> Haiku with a Sonnet fallback) reads the same PDFs and is scored field by field, with written
-> normalization rules, plus line items, cost per invoice and median latency. An oracle that reads
-> the XML has to score 100%, which proves the scorer is right. The first run showed Sonnet perfect
-> but 18 times the cost of Haiku. Haiku missed only the date, on 2 of 40 invoices: English labels
-> with Mexican day-first dates. My fallback didn't catch it because my rules check arithmetic,
-> not dates. So I added one prompt rule and re-ran the eval to verify."
+> "Before choosing a model I built an eval. I generate synthetic invoices for both countries and
+> keep the exact answer for each: for Mexican invoices it's the CFDI XML, which is the legal
+> record; for US invoices, which have no XML, the generator saves the data as JSON. Each invoice
+> is drawn as a PDF and also as a scanned image, so there are four sets of 120. Every approach
+> (a regex baseline, Haiku, Sonnet, and Haiku with a Sonnet fallback) reads the same PDFs and is
+> scored field by field, with written normalization rules, plus line items, cost per invoice and
+> median latency. An oracle that reads the answer files has to score 100%, which proves the scorer
+> is right. The first run showed Sonnet perfect but 18 times the cost of Haiku. Haiku missed only
+> the date on 2 of 40 invoices: Mexican day-first dates under English labels. My fallback didn't
+> catch it because my rules check arithmetic, not dates. So I made the prompt read dates by the
+> seller's country, and the US set now tests the other side: the same 05/03/2026 is a different
+> day in each country."
 
 **If they ask for depth, the five parts to draw on a whiteboard:**
-`XML (truth)` → `PDF (input)` → `approach` → `Invoice` → `score vs truth` → `aggregate (accuracy,
-cost, latency)`.
+`XML or JSON (truth)` → `PDF (input)` → `approach` → `Invoice` → `score vs truth` →
+`aggregate (accuracy, cost, latency)`, per country and per text/scanned.
 
 **Three phrases that signal you know evals:**
 - "the oracle proves the harness";
 - "the strict metric is all fields correct per document";
-- "a fallback can only catch what validation detects".
+- "a fallback can only catch what validation detects";
+- "per-field accuracy can be inflated by default values".
 
 ---
 
@@ -369,6 +410,11 @@ cost, latency)`.
 | CFDI | Mexican electronic invoice: XML stamped by SAT |
 | UUID / folio fiscal | Unique 36-character ID SAT assigns to a CFDI |
 | RFC | Mexican tax ID |
+| XEXX010101000 | SAT's generic RFC for a buyer outside Mexico |
+| EIN | US tax ID for businesses, written 12-3456789 |
+| Sales tax | US state/local tax on sales; often exempt (e.g. resale) |
+| Issuer / receiver | Seller / buyer |
+| `country` | The seller's country (MX or US); decides date order, tax-ID rules and what "$" means |
 | IVA | Mexican VAT: 16%, or 8% in the border region |
 | LLM | Large language model, e.g. Claude |
 | Token | Unit of text a model reads and writes; it's what you pay for |
@@ -381,7 +427,7 @@ cost, latency)`.
 | Fallback | Retry with a different (larger) model when the first answer fails checks |
 | Eval | Repeatable measurement against known answers |
 | Ground truth | The known correct answers |
-| Oracle | An "approach" that reads the answers directly; must score 100% |
+| Oracle | An "approach" that reads the answer file (XML or JSON) directly; must score 100% |
 | Baseline | Simplest non-AI approach; the bar AI must beat |
 | Normalization | Rules for when two values count as equal |
 | p50 | Median |

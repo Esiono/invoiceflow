@@ -44,3 +44,45 @@ def test_known_weakness_word_total_inside_a_description():
 def test_empty_text_returns_empty_fields_not_an_exception():
     inv = extract_from_text("")
     assert inv.issuer_tax_id == "" and inv.total == Decimal(0)
+
+
+US_TEXT = """INVOICE
+Invoice #: INV-0001
+Invoice Date: 05/03/2026
+From
+Acme Supply LLC
+EIN: 12-3456789
+Bill To
+DISTRIBUIDORA DEL NORTE
+RFC: DNO010101AB1
+Qty   Description   Rate   Amount
+2   Steel brackets   $50.00   $100.00
+Subtotal: $100.00
+Sales Tax (8.25%): $8.25
+Total Due: $108.25 USD
+"""
+
+
+def test_us_invoice_reads_ein_us_date_order_and_mexican_buyer():
+    inv = extract_from_text(US_TEXT)
+    assert inv.country == "US"
+    assert (inv.issuer_tax_id, inv.receiver_tax_id) == ("12-3456789", "DNO010101AB1")
+    assert inv.issue_date == date(2026, 5, 3)  # MM/DD on a US invoice
+    assert (inv.issuer_name, inv.receiver_name) == ("Acme Supply LLC", "DISTRIBUIDORA DEL NORTE")
+    assert (inv.subtotal, inv.tax_total, inv.total) == (
+        Decimal("100.00"),
+        Decimal("8.25"),
+        Decimal("108.25"),
+    )
+
+
+def test_same_numeric_date_reads_day_first_on_a_mexican_invoice():
+    assert extract_from_text(TEXT.replace("28/08/2026", "05/03/2026")).issue_date == date(
+        2026, 3, 5
+    )
+
+
+def test_dollar_sign_without_code_is_usd_on_a_us_invoice_and_written_month_parses():
+    text = US_TEXT.replace(" USD", "").replace("Invoice Date: 05/03/2026", "Date: May 3, 2026")
+    inv = extract_from_text(text)
+    assert inv.currency == "USD" and inv.issue_date == date(2026, 5, 3)

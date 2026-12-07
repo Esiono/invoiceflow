@@ -1,10 +1,11 @@
 # InvoiceFlow architecture (planned)
 
 This is the target design for v1.0. Each section says which milestone builds it.
+Scope: US–Mexico cross-border invoices: Mexican CFDIs (XML + PDF) and US invoices (PDF only). See ADR-0007.
 
 ```mermaid
 flowchart LR
-  U[Invoice PDF / photo / CFDI XML] --> S3[(S3 inbox)]
+  U[Invoice PDF / photo / CFDI XML<br/>Mexico and US] --> S3[(S3 inbox)]
   S3 -->|ObjectCreated| EB[EventBridge]
   EB --> SF[Step Functions Standard]
   SF --> X[Extract Lambda<br/>XML parse or Claude]
@@ -24,7 +25,7 @@ flowchart LR
 |---|---|---|
 | `src/invoiceflow/llm/` | Model IDs, `complete()`, stop_reason handling, cost from usage | M0 |
 | `evals/`, `data/` | Eval set with CFDI XML ground truth, baseline, metrics | M1 |
-| `src/invoiceflow/extraction/` | Deterministic CFDI XML parser, Claude structured extraction, fallback | M1-M2 |
+| `src/invoiceflow/extraction/` | Deterministic CFDI XML parser (MX), Claude structured extraction for MX and US PDFs, fallback | M1-M2 |
 | `src/invoiceflow/validation/` | Pydantic schema + business rules (totals, RFC/EIN, dates) | M2 |
 | `infra/modules/`, `infra/envs/dev/` | S3, EventBridge, Step Functions, Lambda, DynamoDB, IAM, OIDC | M3 |
 | `src/invoiceflow/handlers/` | Lambda entry points | M3 |
@@ -38,9 +39,9 @@ flowchart LR
 
 | Milestone | Target date | Output | Status |
 |---|---|---|---|
-| M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Done (Bedrock access pending account change) |
+| M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Done (Bedrock working via bedrock-runtime, ADR-0006) |
 | M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
-| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback; model comparison on quality and cost | Code done; paid eval run pending |
+| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Code done; paid eval runs in progress |
 | M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | |
 | M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | |
 | M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |
@@ -50,7 +51,8 @@ Walkthroughs (how it works, decisions, interview questions): [docs/walkthrough/]
 Interview pack (record, learn-from-zero guide, Q&A): [docs/interview/](interview/README.md)
 
 ## Key design rules
-- Deterministic first: parse CFDI XML without an LLM when it exists.
+- Deterministic first: parse CFDI XML without an LLM when it exists (Mexico). US invoices have no XML, so they always use the LLM path.
+- Country decides the rules: RFC vs EIN, DD/MM vs MM/DD, what "$" means.
 - The agent never holds write credentials. It proposes; the executor writes after approval.
 - Every write carries an idempotency key; approving twice creates one bill.
 - Every LLM call reports cost from `usage`.

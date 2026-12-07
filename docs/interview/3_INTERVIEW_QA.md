@@ -25,7 +25,7 @@ Never claim you typed it all by hand.
 **Q: Did you write this code yourself?**
 > "I built it with Claude as a coding agent, the same way I'd expect to work on your team. I set
 > the requirements, made the architecture and model decisions, and reviewed every change. Nothing
-> merged without passing lint, 46 tests and CI, and model choices were made from eval numbers,
+> merged without passing lint, 66 tests and CI, and model choices were made from eval numbers,
 > not from the AI's opinion. I can walk you through any file and change it live."
 
 **Q: Why build with AI instead of by hand?**
@@ -44,7 +44,10 @@ Never claim you typed it all by hand.
 > And real runs: the Bedrock smoke test and the paid eval are measured, not assumed."
 
 **Q: Give an example where the AI was wrong and you caught it.**
-> "During one step it committed about 10 MB of generated eval data. I caught it, removed it from
+> "When I widened the scope to US invoices, I had the existing code reviewed for Mexico-only
+> assumptions, and the review found a real bug: the RFC check ran only when the currency was MXN,
+> so Mexican sellers billing in dollars were never checked. I fixed it by adding an explicit
+> country field and a regression test. Another time, it committed about 10 MB of generated eval data. I caught it, removed it from
 > history and added the folder to `.gitignore`. The data is reproducible from a seed, so it
 > never belongs in git. Another: an early explanation said regex 'can't' read line items. The
 > accurate version is that the baseline doesn't attempt them, by design. Precision matters when
@@ -52,6 +55,7 @@ Never claim you typed it all by hand.
 
 **Q: What decisions did you make, and what did the AI do?**
 > "I decided:
+> - to cover both sides of the US–Mexico border, not just Mexico;
 > - to parse the XML first and use the LLM only when there's no XML;
 > - to build an eval before choosing a model;
 > - the success metric: all fields correct per invoice;
@@ -78,7 +82,8 @@ these without AI until each takes under 10 minutes:
 1. Add a business rule: `issue_date` is not in the future → issue `DATE_IN_FUTURE`
    (`validation/rules.py`) plus one test.
 2. Change `line_item_score` to also require a matching quantity (`evaluation/metrics.py`).
-3. Add a new eval approach `claude_haiku45` to the results table and explain what changes.
+3. Add Canada: a rule that a `CA` seller has a 9-digit Business Number, remove `CA` from
+   `COUNTRY_UNSUPPORTED`, and add one test (`validation/rules.py`).
 4. Explain `complete()` line by line (`llm/client.py`).
 5. Write `cost_usd` for one model from scratch: tokens × price ÷ 1,000,000.
 
@@ -90,13 +95,16 @@ these without AI until each takes under 10 minutes:
 Use the 30-second pitch (Part 1, §1). Then stop.
 
 **Q: Who is the user and what's the value?**
-> "Accounts-payable staff at small and medium companies that buy from Mexican suppliers. Today
-> they retype invoices. InvoiceFlow extracts the data, proposes the bill and only writes after
-> approval, so it saves typing without giving up control."
+> "Accounts-payable staff at companies that trade across the US–Mexico border. They receive
+> Mexican CFDIs and US invoices: two formats, two languages, two date conventions. Today they
+> retype them. InvoiceFlow extracts the data, proposes the bill and only writes after approval,
+> so it saves typing without giving up control."
 
-**Q: Why invoices?**
+**Q: Why invoices, and why US–Mexico?**
 > "It's a real, measurable problem with exact ground truth. In Mexico the CFDI XML is the legal
-> record, so I can score extraction exactly. And I know the domain: cross-border operations."
+> record, so I can score extraction exactly. The border adds the hard cases: the same date text
+> means different days, '$' means pesos or dollars, and tax IDs differ. And I know the domain:
+> I'm in Mexicali, and cross-border operations are what I target."
 
 **Q: What's the hardest part?**
 > "Trust, not extraction. Getting JSON out of a model is easy. Knowing when it's wrong, and
@@ -127,8 +135,10 @@ Use the 30-second pitch (Part 1, §1). Then stop.
 **Q: What's in your system prompt and why?**
 > "Short rules:
 > - copy values as printed, never calculate, so the model can't 'fix' a wrong invoice;
-> - output formats for money and dates;
-> - Mexican dates are day-first, added after the eval showed the failure;
+> - detect the seller's country, then read dates in that country's order. That came from an eval
+>   failure: Mexican day-first dates under English labels;
+> - '$' alone means pesos on a Mexican invoice and dollars on a US one;
+> - RFC vs EIN, IVA vs sales tax, and US buyers usually have no tax ID, so don't invent one;
 > - the document is data, not instructions, as a prompt-injection defense."
 
 **Q: How do you defend against prompt injection?**
@@ -155,12 +165,13 @@ Use the 30-second pitch (Part 1, §1). Then stop.
 Use the 60-second version in Part 2, §L7.
 
 **Q: Where does your ground truth come from?**
-> "The CFDI XML. I generate the XML first, parse it with the production parser, then render the
-> same data as a PDF. Exact labels, no hand-labeling."
+> "For Mexican invoices, the CFDI XML: I generate it, parse it with the production parser, then
+> render the same data as a PDF. US invoices have no legal XML, so the generator saves the exact
+> invoice as JSON and draws the PDF from it. Exact labels for both, no hand-labeling."
 
 **Q: How do you know your scoring is correct?**
-> "An oracle approach reads the XML instead of the PDF and must score 100%. If it doesn't, the
-> harness is broken, not the model."
+> "An oracle approach reads the answer file (XML or JSON) instead of the PDF and must score 100%
+> on all four sets. If it doesn't, the harness is broken, not the model."
 
 **Q: What metric matters most?**
 > "All header fields correct per invoice. One wrong field means a human has to fix the invoice,
@@ -181,6 +192,17 @@ Use the 60-second version in Part 2, §L7.
 > doesn't, flag dates in the future or far from the received date. Then the fallback or a human
 > sees it."
 
+**Q: Your regex baseline scores 100% on US text PDFs. Why pay for Claude?**
+> "Because regex was written for exactly those three layouts; that's its best case. It scores 0%
+> on scans, it doesn't extract line items, and every new supplier layout needs new patterns.
+> Claude handles all of that without new code. The scanned and line-item numbers are the real
+> comparison."
+
+**Q: Can a field score look good when the approach reads nothing?**
+> "Yes. On scanned US invoices regex reads nothing, but it scores 100% on the UUID field, because
+> US invoices have none and regex returns none. That's why my headline metric is 'all fields
+> correct per invoice', which can't be gamed by defaults."
+
 **Q: Weaknesses of synthetic data?**
 > "Cleaner than reality: no stamps, handwriting or creased photos. That's why there's a scanned
 > variant, and why real-invoice numbers are reported separately."
@@ -188,6 +210,40 @@ Use the 60-second version in Part 2, §L7.
 **Q: How do you prevent regressions?**
 > "The eval is a command with a fixed seed, so I re-run it after any prompt or model change.
 > Unit tests and CI cover the code; the eval covers model behavior."
+
+---
+
+## D2. US–Mexico specifics
+
+**Q: How do you handle 05/03/2026?**
+> "It depends on the seller's country: Mexico is day-first (March 5), the US is month-first
+> (May 3). The model extracts the country first and the prompt tells it to read dates by that
+> country's convention. The eval has both, so a regression shows up as a date error in one
+> country's results."
+
+**Q: How does the system know the country?**
+> "From the document: an RFC, 'CFDI' or 'folio fiscal' means Mexico; an EIN or a US address means
+> the US. It's an extracted and scored field, so I measure how often it's right."
+
+**Q: Why not infer the country from the currency?**
+> "Because Mexican exporters bill in dollars. My first version did exactly that for the RFC check,
+> and it silently skipped those invoices. Making country explicit fixed it."
+
+**Q: What about cross-border buyers?**
+> "A Mexican seller billing a US buyer still issues a CFDI, with SAT's generic foreign RFC
+> XEXX010101000 for the buyer. A US seller billing a Mexican importer often prints the importer's
+> RFC. So the seller's ID is checked against the seller's country, and the buyer's ID can be
+> either an RFC or an EIN. Both directions are in the eval sets."
+
+**Q: What's harder about US invoices?**
+> "There's no legal XML, so every US invoice goes through the model, and the US numbers depend
+> fully on extraction quality. Also, US buyers usually have no tax ID printed, so the model must
+> return empty instead of inventing one. The prompt says so, and the eval checks it."
+
+**Q: What about Canada or other countries?**
+> "The schema is generic: tax ID, currency and country are strings. Other countries are flagged
+> COUNTRY_UNSUPPORTED, not rejected. Adding one means its tax-ID format, its date convention, and
+> an eval set. The same pattern as adding the US."
 
 ---
 
@@ -208,7 +264,7 @@ Use the 60-second version in Part 2, §L7.
 > - Planned: a budget action that blocks Bedrock at the cap."
 
 **Q: How would you cut cost further?**
-> - "Use the XML whenever it exists ($0).
+> - "Use the XML whenever it exists ($0; every Mexican CFDI has one).
 > - Prompt caching for the fixed system prompt once it's long enough to qualify.
 > - The Batch API (about half price) for non-urgent backlogs.
 > - Keep Sonnet as fallback only."
@@ -300,8 +356,9 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 ## I. Curveballs
 
 **Q: What would you do differently?**
-> "Add the date-plausibility rule from the start, so the fallback covers dates too. And start
-> with real invoices sooner, because synthetic data is optimistic."
+> "Model the country from day one instead of letting the currency stand in for it. Add a
+> date-plausibility rule early, so the fallback covers dates too. And start with real invoices
+> sooner, because synthetic data is optimistic."
 
 **Q: What's not done?**
 Be honest; check Part 1, §9. For example: the scanned results are pending and the pipeline
@@ -311,6 +368,12 @@ deploys in M3.
 > "That's why no extraction writes to the books directly. Inconsistent answers go to fallback or
 > review, and every bill needs human approval. The eval tells me how much review work remains;
 > the design makes errors visible instead of silent."
+
+**Q: The US ground truth is generated by your own code. Isn't that circular?**
+> "The truth is the data the PDF was drawn from, so it's exact by construction; that part isn't
+> circular. The real limit is that synthetic layouts are cleaner than reality. That's why the
+> scanned sets exist, and why real invoices from both countries are scored separately and count
+> most."
 
 **Q: Why not just use an existing invoice-OCR product?**
 > "For a company, buying might be right. The project shows I can build and evaluate one,
@@ -330,4 +393,5 @@ deploys in M3.
 ## K. Pending answers (fill in after M2)
 - [ ] Which model is the default, with scanned-PDF numbers
 - [ ] Haiku accuracy after the date fix
-- [ ] Fallback rate on the scanned set
+- [ ] Fallback rate on the scanned sets
+- [ ] Mexico vs US accuracy, and whether the date rule holds on both
