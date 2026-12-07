@@ -397,7 +397,7 @@ oracle check + cost and latency = a choice you can defend with numbers.
 - **uv:** installs Python packages from a lockfile (`uv.lock`), so every machine gets the same
   versions.
 - **ruff:** finds code problems and enforces formatting.
-- **pytest:** 66 automated tests, run on every change.
+- **pytest:** 68 automated tests, run on every change.
 - **ADR (architecture decision record):** a short file per decision (context, options, choice,
   consequences), in `docs/adr/`.
 

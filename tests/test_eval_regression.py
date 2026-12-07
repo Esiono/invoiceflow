@@ -86,3 +86,28 @@ def test_runner_counts_cost_and_fallbacks_for_paid_approaches(mx: Path):
 def test_us_json_truth_is_a_plain_invoice(us: Path):
     data = json.loads(next(us.glob("*.json")).read_text())
     assert set(data) >= {"country", "issuer_tax_id", "issue_date", "total", "line_items"}
+
+
+def test_repeated_identical_error_stops_the_approach_and_shows_the_message(mx: Path):
+    """No credit / bad key fails every call the same way: stop, and say why."""
+
+    def broken(pdf: Path) -> Extraction:
+        raise RuntimeError("credit balance is too low")
+
+    report = run("broken", mx, approach=broken, workers=1)
+    assert report.stopped_early
+    # Stops after 5 identical errors; a document already running may still finish.
+    assert 5 <= report.n_docs < 12
+    assert list(report.error_messages) == ["RuntimeError: credit balance is too low"]
+
+
+def test_occasional_errors_do_not_stop_the_run(mx: Path):
+    def flaky(pdf: Path) -> Extraction:
+        if pdf.stem in ("syn-0001", "syn-0005"):
+            raise RuntimeError("timeout")
+        return Extraction(parse_cfdi_file(pdf.with_suffix(".xml")))
+
+    report = run("flaky", mx, approach=flaky, workers=1)
+    assert not report.stopped_early
+    assert report.n_docs == 12 and report.errors == 2
+    assert report.error_messages == {"RuntimeError: timeout": 2}

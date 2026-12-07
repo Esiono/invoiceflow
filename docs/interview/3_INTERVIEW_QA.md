@@ -151,7 +151,7 @@ Never claim you typed it all by hand.
 **Q: Did you write this code yourself?**
 > "I built it with Claude as a coding agent, the same way I'd expect to work on your team. I set
 > the requirements, made the architecture and model decisions, and reviewed every change. Nothing
-> merged without passing lint, 66 tests and CI, and model choices were made from eval numbers,
+> merged without passing lint, 68 tests and CI, and model choices were made from eval numbers,
 > not from the AI's opinion. I can walk you through any file and change it live."
 
 **Q: Why build with AI instead of by hand?**
@@ -332,6 +332,13 @@ Use the 60-second version in Part 2, §L7.
 **Q: Weaknesses of synthetic data?**
 > "Cleaner than reality: no stamps, handwriting or creased photos. That's why there's a scanned
 > variant, and why real-invoice numbers are reported separately."
+
+**Q: What happens when the API fails during an eval?**
+> "Each invoice is isolated: one failure is scored as wrong and counted, and the run continues.
+> The report lists every distinct error message with its count. If the same error repeats 5
+> times in a row (no credit, a bad key, an expired login), the runner stops that approach instead
+> of making hundreds of calls that can't succeed. I added that after a run showed only 'errors:
+> 40' with no reason."
 
 **Q: How do you prevent regressions?**
 > "The eval is a command with a fixed seed, so I re-run it after any prompt or model change.

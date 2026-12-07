@@ -76,7 +76,7 @@ invoices and a hash-chained audit log. A CloudWatch dashboard shows cost per inv
 | Infrastructure as code | Terraform: budget alarms, state bucket (versioning, encryption, TLS-only, native locking) |
 | Security | No secrets in code/state, SSM SecureString, defusedxml, prompt-injection rule, MFA, least privilege (M3) |
 | Debugging and code review | Bedrock 403 traced layer by layer (§7.1); RFC-check bug found in a review (§7.5) |
-| Engineering hygiene | uv, ruff, pytest (66 tests), CI on every PR, 7 ADRs, pinned versions |
+| Engineering hygiene | uv, ruff, pytest (68 tests), CI on every PR, 7 ADRs, pinned versions |
 
 ---
 
@@ -367,6 +367,23 @@ it never belongs in git.
   model which, so a prompt rule now does.
 - **Lesson:** a proxy field (currency) silently encoded an assumption (Mexican seller). Make the
   real concept explicit.
+
+### 7.6 The eval that hid its own failure
+- **Situation:** the first full paid run (4 datasets, 2026-12-07) worked on the first dataset.
+  Then the Haiku → Sonnet approach failed 36 of 40 invoices, and every call on the other 3
+  datasets failed instantly ($0 spent).
+- **Problem:** the table showed only "errors: 40". The runner kept the error text per invoice but
+  never printed or saved it, so the cause was invisible. It also kept calling the API 440 more
+  times with the same failure.
+- **Action:**
+  - the report now lists each distinct error message and how many invoices hit it;
+  - the CLI prints them;
+  - a stop rule halts an approach after 5 identical errors in a row, and skips it on later
+    datasets;
+  - two tests (repeated error stops; occasional errors don't).
+- **Lesson:** an eval harness must explain its own failures. "Errors: 40" without a message is a
+  dead end. A wrong key, no credit or an expired login fails every call the same way, so stop
+  early and say why.
 
 ---
 
