@@ -75,11 +75,19 @@ def main() -> int:
         print(f"Paid approaches via {args.provider}: {', '.join(paid)} (limit={args.limit})")
 
     stamp = date.today().isoformat()
+    stopped: dict[str, str] = {}  # approach -> error that stopped it; skipped on later datasets
     for dataset in datasets:
-        reports = [
-            run(name, dataset, approach=fn, workers=args.workers, limit=args.limit)
-            for name, fn in approaches.items()
-        ]
+        reports = []
+        for name, fn in approaches.items():
+            if name in stopped:
+                print(f"\nSkipping {name} on {dataset.name}: it stopped earlier ({stopped[name]})")
+                continue
+            report = run(name, dataset, approach=fn, workers=args.workers, limit=args.limit)
+            if report.stopped_early:
+                stopped[name] = next(iter(report.error_messages), "repeated error")
+            reports.append(report)
+        if not reports:
+            continue
         for r in reports:
             if r.approach in CLAUDE_APPROACHES:
                 r.approach = f"{r.approach}@{args.provider}"
@@ -88,6 +96,14 @@ def main() -> int:
         print(table)
         total = sum(r.cost_usd_total for r in reports)
         print(f"\nSpent on this dataset: ${total:.4f}")
+        for r in reports:
+            for message, count in r.error_messages.items():
+                print(f"Error in {r.approach} ({count} docs): {message}")
+            if r.stopped_early:
+                print(
+                    f"STOPPED {r.approach}: the same error repeated; fix it and re-run "
+                    "(the table above only counts the documents that ran)."
+                )
 
         is_private = "private" in dataset.parts
         if not args.no_save and not is_private:
