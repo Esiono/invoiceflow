@@ -115,7 +115,9 @@ def complete(
     messages: list[dict[str, Any]],
     system: str | None = None,
     max_tokens: int = 1024,
+    **params: Any,
 ) -> LLMResult:
+    """`params` are passed to messages.create unchanged (e.g. output_config, tools, tool_choice)."""
     try:
         model = MODEL_IDS[provider][tier]
     except KeyError as exc:
@@ -124,6 +126,7 @@ def complete(
     kwargs: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "messages": messages}
     if system is not None:
         kwargs["system"] = system
+    kwargs.update(params)
 
     started = time.perf_counter()
     message = client.messages.create(**kwargs)
