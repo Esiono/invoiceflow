@@ -13,3 +13,4 @@ Plan and milestones: docs/architecture.md.
 - Every LLM call goes through `invoiceflow.llm.client.complete`.
 - Real invoices live in `data/private/` and are never committed.
 - Explain every change in plain language. Eduardo must be able to explain each line. No new dependency without a reason.
+- After every decision, eval run, incident or milestone, update `docs/interview/PROJECT_STORY.md` (decisions log, eval tables with numbers, STAR stories, question bank, open items). It must let Eduardo explain the whole project in an interview.
