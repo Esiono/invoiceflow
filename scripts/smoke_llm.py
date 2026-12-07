@@ -71,7 +71,7 @@ def main() -> int:
                         "provider": provider,
                         "error": type(e).__name__,
                         "status": e.status_code,
-                        "message": str(e)[:300],
+                        "message": str(e)[:1000],
                     }
                 )
             )
@@ -83,7 +83,7 @@ def main() -> int:
                     {
                         "provider": provider,
                         "error": type(e).__name__,
-                        "message": str(e)[:300],
+                        "message": str(e)[:1000],
                         "hint": "Run `bash scripts/aws_login.sh`, then retry.",
                     }
                 )
@@ -92,7 +92,7 @@ def main() -> int:
             failures += 1
             print(
                 json.dumps(
-                    {"provider": provider, "error": "APIConnectionError", "message": str(e)[:300]}
+                    {"provider": provider, "error": "APIConnectionError", "message": str(e)[:1000]}
                 )
             )
     return 1 if failures else 0

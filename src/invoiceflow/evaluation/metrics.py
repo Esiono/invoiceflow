@@ -97,6 +97,7 @@ class Report:
     errors: int
     cost_usd_total: Decimal = Decimal(0)
     latency_ms_p50: int = 0
+    fallbacks: int = 0
     failures: list[str] = field(default_factory=list)
 
     @property
