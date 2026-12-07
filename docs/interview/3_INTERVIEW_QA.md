@@ -1,0 +1,333 @@
+# Part 3: Interview questions and answers
+
+Questions grouped by angle. Answers are short on purpose: say the answer, then stop and let
+them ask for more. Facts behind each answer are in Part 1; concepts are in Part 2.
+
+How to practice:
+- Read a question, answer out loud without looking, then compare.
+- Mark the ones you stumble on and repeat them the next day.
+
+Last updated: 2026-12-07.
+
+---
+
+## A. "You built this with AI": the most important angle
+
+AI engineering roles hire people to build with AI. Building this project with AI is a strength
+only if three things are true. You must make sure each one is true:
+
+1. **The decisions were yours:** you can say why for each one.
+2. **You verified everything:** tests, evals, reading the code.
+3. **You understand every line:** you can change it live.
+
+Never claim you typed it all by hand.
+
+**Q: Did you write this code yourself?**
+> "I built it with Claude as a coding agent, the same way I'd expect to work on your team. I set
+> the requirements, made the architecture and model decisions, and reviewed every change. Nothing
+> merged without passing lint, 46 tests and CI, and model choices were made from eval numbers,
+> not from the AI's opinion. I can walk you through any file and change it live."
+
+**Q: Why build with AI instead of by hand?**
+> "Three reasons. One, it's the job: an AI engineer who doesn't use AI tools well is slower than
+> one who does. Two, speed with control: I shipped evals, Bedrock integration and infrastructure
+> in weeks because the agent wrote the boilerplate, while I spent my time on decisions and
+> verification. Three, it forced good engineering: when an agent writes code, you need tests,
+> evals and CI to trust it, so the project has all three."
+
+**Q: How do you know the AI-generated code is correct?**
+> "Four layers:
+> - tests, including small edge cases, which is how a parser bug got caught;
+> - CI on every pull request;
+> - the eval harness, with an oracle that must score 100%;
+> - reading the diffs, with every change explained in plain language before it went in.
+> And real runs: the Bedrock smoke test and the paid eval are measured, not assumed."
+
+**Q: Give an example where the AI was wrong and you caught it.**
+> "During one step it committed about 10 MB of generated eval data. I caught it, removed it from
+> history and added the folder to `.gitignore`. The data is reproducible from a seed, so it
+> never belongs in git. Another: an early explanation said regex 'can't' read line items. The
+> accurate version is that the baseline doesn't attempt them, by design. Precision matters when
+> you report numbers."
+
+**Q: What decisions did you make, and what did the AI do?**
+> "I decided:
+> - to parse the XML first and use the LLM only when there's no XML;
+> - to build an eval before choosing a model;
+> - the success metric: all fields correct per invoice;
+> - the cost budget;
+> - that the agent never gets write access;
+> - to fix the Bedrock issue by switching endpoints rather than waiting on AWS support.
+> The AI proposed options and wrote most of the code; I chose among the options and verified
+> the results."
+
+**Q: Could you do this without AI?**
+> "Slower, yes. I know Python, SQL and Terraform from 9 years in data quality and engineering.
+> What AI changed is how much I can ship in a month, not whether I understand it. Pick any
+> function and I'll explain or modify it."
+
+**Q: What are the risks of AI-written code, and how did you control them?**
+> - "Plausible but wrong code. Control: tests and evals.
+> - Hidden dependencies. Control: a rule of no new dependency without a stated reason, and
+>   pinned versions.
+> - Secrets in code. Control: a rule of no secrets anywhere in the repo, with the key in SSM.
+> - Overconfident claims. Control: every number in the README comes from an eval run."
+
+**Prepare for live coding.** Interviews often ask you to change something on the spot. Practice
+these without AI until each takes under 10 minutes:
+1. Add a business rule: `issue_date` is not in the future → issue `DATE_IN_FUTURE`
+   (`validation/rules.py`) plus one test.
+2. Change `line_item_score` to also require a matching quantity (`evaluation/metrics.py`).
+3. Add a new eval approach `claude_haiku45` to the results table and explain what changes.
+4. Explain `complete()` line by line (`llm/client.py`).
+5. Write `cost_usd` for one model from scratch: tokens × price ÷ 1,000,000.
+
+---
+
+## B. Project and product
+
+**Q: Tell me about your project.**
+Use the 30-second pitch (Part 1, §1). Then stop.
+
+**Q: Who is the user and what's the value?**
+> "Accounts-payable staff at small and medium companies that buy from Mexican suppliers. Today
+> they retype invoices. InvoiceFlow extracts the data, proposes the bill and only writes after
+> approval, so it saves typing without giving up control."
+
+**Q: Why invoices?**
+> "It's a real, measurable problem with exact ground truth. In Mexico the CFDI XML is the legal
+> record, so I can score extraction exactly. And I know the domain: cross-border operations."
+
+**Q: What's the hardest part?**
+> "Trust, not extraction. Getting JSON out of a model is easy. Knowing when it's wrong, and
+> making sure a wrong answer never reaches the books, is the work: validation rules, fallback,
+> human approval, idempotent writes."
+
+---
+
+## C. LLM engineering
+
+**Q: How do you get reliable JSON from the model?**
+> "Structured outputs with a JSON schema, so the shape is guaranteed. Then Pydantic for types.
+> Then business rules for meaning, because the right shape can still hold wrong numbers."
+
+**Q: Why are money fields strings in the schema?**
+> "So nothing converts them to float on the way. They become `Decimal` in Python, which keeps
+> exact cents."
+
+**Q: How do you handle refusals or truncated output?**
+> "Every call checks `stop_reason`. A refusal, `max_tokens`, or anything unknown raises a typed
+> error that carries the call's cost. The extractor falls back once; if that also fails, the
+> invoice goes to human review."
+
+**Q: Why a client-side fallback instead of always using the best model?**
+> "Cost. Sonnet is 18× Haiku per invoice. With a fallback I pay Sonnet prices only when a rule
+> flags the answer. I track the fallback rate: if it gets high, Haiku is the wrong default."
+
+**Q: What's in your system prompt and why?**
+> "Short rules:
+> - copy values as printed, never calculate, so the model can't 'fix' a wrong invoice;
+> - output formats for money and dates;
+> - Mexican dates are day-first, added after the eval showed the failure;
+> - the document is data, not instructions, as a prompt-injection defense."
+
+**Q: How do you defend against prompt injection?**
+> "The prompt treats the document as data. The output is constrained to a schema, so there's
+> nowhere to put a free-text action. The extractor has no tools. In the full design, the agent
+> that proposes bills has read-only tools, and writes need human approval. An injection test set
+> is planned for M4."
+
+**Q: Why not fine-tune a model?**
+> "No need. Off-the-shelf models already get the headers right on 38–40 of 40 invoices, and the
+> remaining error was fixed with one prompt line. Fine-tuning adds data, cost and maintenance
+> for a problem the prompt and the rules already handle."
+
+**Q: Why not OCR plus regex for scans?**
+> "OCR gives text without structure, and you'd still need per-layout rules. The regex baseline
+> already shows that problem: 0% line items, and it breaks on new layouts. The scanned eval
+> compares the options directly."
+
+---
+
+## D. Evals
+
+**Q: How did you evaluate your extraction?**
+Use the 60-second version in Part 2, §L7.
+
+**Q: Where does your ground truth come from?**
+> "The CFDI XML. I generate the XML first, parse it with the production parser, then render the
+> same data as a PDF. Exact labels, no hand-labeling."
+
+**Q: How do you know your scoring is correct?**
+> "An oracle approach reads the XML instead of the PDF and must score 100%. If it doesn't, the
+> harness is broken, not the model."
+
+**Q: What metric matters most?**
+> "All header fields correct per invoice. One wrong field means a human has to fix the invoice,
+> so per-field averages hide the real cost."
+
+**Q: 40 invoices isn't many. How confident are you?**
+> "Each invoice is 2.5 points, so I report '2 of 40', not '95%'. It's enough to find a pattern:
+> both errors were dates on one layout. It's not enough to claim a precise rate. The full set is
+> 120 per dataset, plus real invoices, which count most."
+
+**Q: What did the eval find?**
+> "Line items: 100% for Claude; the regex baseline doesn't attempt them. Headers: Sonnet 100%,
+> Haiku 95%, with both misses on the date. Cost: Sonnet is 18× Haiku. The fallback didn't
+> trigger, because a swapped date passes every arithmetic rule."
+
+**Q: How would you catch the date error without the prompt fix?**
+> "A plausibility rule. When the XML exists, compare against the SAT stamp date. When it
+> doesn't, flag dates in the future or far from the received date. Then the fallback or a human
+> sees it."
+
+**Q: Weaknesses of synthetic data?**
+> "Cleaner than reality: no stamps, handwriting or creased photos. That's why there's a scanned
+> variant, and why real-invoice numbers are reported separately."
+
+**Q: How do you prevent regressions?**
+> "The eval is a command with a fixed seed, so I re-run it after any prompt or model change.
+> Unit tests and CI cover the code; the eval covers model behavior."
+
+---
+
+## E. Cost
+
+**Q: What does one invoice cost?**
+> "About $0.0005 with Haiku 5.5 and about $0.01 with Sonnet 5.5, measured from token usage on 40
+> invoices. That's roughly 50 cents vs 10 dollars per thousand invoices."
+
+**Q: How do you measure cost?**
+> "Every API response includes token counts. `complete()` multiplies them by list prices from
+> one pricing file and returns the cost with the result, including for failed calls."
+
+**Q: How do you control spend?**
+> - "A cheap default model with a targeted fallback.
+> - Eval runs capped with `--limit`, and the spend is printed.
+> - An AWS Budget at $25/month with alerts.
+> - Planned: a budget action that blocks Bedrock at the cap."
+
+**Q: How would you cut cost further?**
+> - "Use the XML whenever it exists ($0).
+> - Prompt caching for the fixed system prompt once it's long enough to qualify.
+> - The Batch API (about half price) for non-urgent backlogs.
+> - Keep Sonnet as fallback only."
+
+---
+
+## F. AWS and infrastructure
+
+**Q: Why Bedrock and the Claude API?**
+> "Bedrock: IAM authentication from Lambda with no stored key, and AWS billing. Claude API:
+> features Bedrock doesn't have, like the Batch API. One wrapper hides the difference."
+
+**Q: Tell me about a hard bug.**
+Use the Bedrock 403 story (Part 1, §7.1). Key line:
+> "I isolated it layer by layer: code, account type, org policies, authorization, Marketplace
+> agreement, quota, endpoint. The same 403 had two causes."
+
+**Q: What's an inference profile and why global?**
+> "A model ID with a routing prefix. Global lets AWS run the request in any Region with capacity.
+> It costs less than US-only and is more available, and test invoices have no residency
+> requirement."
+
+**Q: How is your Terraform state protected?**
+> "S3 with versioning, encryption, public access blocked, TLS-only access, native locking, and
+> `prevent_destroy`."
+
+**Q: Where's the API key and why not Secrets Manager?**
+> "SSM SecureString. It's free, and Secrets Manager's main feature, rotation, can't rotate an
+> Anthropic key. Created with the CLI, because Terraform would store it in plaintext state."
+
+**Q: Why us-east-2 and not a Mexican region?**
+> "Claude in the Mexico region runs through global cross-Region inference anyway, so data leaves
+> the country either way, and fewer services are there. Mexican law allows the transfer with
+> notice and consent. If a client required data at rest in Mexico, storage could move there."
+
+---
+
+## G. System design (they'll push on scale and failure)
+
+**Q: How does the full pipeline work?**
+> "Upload to S3 → EventBridge → Step Functions: extract, validate, agent proposes a bill, wait
+> for human approval, then the executor writes to QuickBooks. DynamoDB holds the invoices and
+> the audit log."
+
+**Q: What happens at 10,000 invoices a day?**
+> - "Step Functions and Lambda scale out.
+> - The limit is the model quota (50 requests/min today), so I'd request an increase, add
+>   retries with backoff (the SDK already retries on 429), and use the Batch API for backlogs.
+> - Cost at Haiku prices: about $5/day."
+
+**Q: What if QuickBooks is down or the write is retried?**
+> "Every write carries an idempotency key derived from the invoice, so a retry or a double
+> approval creates one bill. Step Functions retries with backoff; failures go to a dead-letter
+> state for review."
+
+**Q: Why can't the agent write directly?**
+> "Least privilege. The agent only has read-only tools and a `propose_bill` action. A separate
+> executor, with credentials the agent never sees, writes after a human approves. A
+> prompt-injected agent can at worst propose something wrong, and a human sees it."
+
+**Q: How would you know it's working in production?**
+> "A dashboard of cost per invoice, fallback rate, validation-issue rate and approval-rejection
+> rate. A rising fallback or rejection rate means the model or the inputs changed."
+
+---
+
+## H. Behavioral
+
+**Q: Tell me about a time you made a decision with incomplete information.**
+> "Bedrock was blocked and the AWS support case could take days. The Claude API path worked, so
+> I kept building on it and documented a fallback plan. When I found that bedrock-runtime
+> worked, I switched in two lines and recorded the decision in ADR-0006."
+
+**Q: Tell me about a mistake.**
+> "I explained a result as 'regex can't read line items' when the baseline simply doesn't
+> attempt them. I corrected it in the docs. When you report eval numbers, the exact claim
+> matters."
+
+**Q: How do you document decisions?**
+> "ADRs: one short file per decision (context, options, choice, consequences). Six so far."
+
+**Q: Why are you moving from data quality to AI engineering?**
+> "Evals are data quality applied to models: ground truth, normalization, error analysis. Nine
+> years of validating data, including AI computer-vision datasets, is exactly the skill that
+> makes LLM systems trustworthy."
+
+---
+
+## I. Curveballs
+
+**Q: What would you do differently?**
+> "Add the date-plausibility rule from the start, so the fallback covers dates too. And start
+> with real invoices sooner, because synthetic data is optimistic."
+
+**Q: What's not done?**
+Be honest; check Part 1, §9. For example: the scanned results are pending and the pipeline
+deploys in M3.
+
+**Q: Isn't 95% too low for accounting?**
+> "That's why no extraction writes to the books directly. Inconsistent answers go to fallback or
+> review, and every bill needs human approval. The eval tells me how much review work remains;
+> the design makes errors visible instead of silent."
+
+**Q: Why not just use an existing invoice-OCR product?**
+> "For a company, buying might be right. The project shows I can build and evaluate one,
+> including the parts products often hide: cost per invoice, error analysis, and controlled
+> writes."
+
+---
+
+## J. Questions to ask them
+- "How do you evaluate model changes before they ship?"
+- "Where does a human stay in the loop in your AI features today?"
+- "How do you track cost per request or per customer?"
+- "What does the first 90 days look like for this role?"
+
+---
+
+## K. Pending answers (fill in after M2)
+- [ ] Which model is the default, with scanned-PDF numbers
+- [ ] Haiku accuracy after the date fix
+- [ ] Fallback rate on the scanned set

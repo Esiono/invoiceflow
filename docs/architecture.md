@@ -47,7 +47,7 @@ flowchart LR
 | M7 Ship pack | 2027-01-17 | **v1.0.0**: README, ADRs, video | |
 
 Walkthroughs (how it works, decisions, interview questions): [docs/walkthrough/](walkthrough/)
-Whole-project story for interviews: [docs/interview/PROJECT_STORY.md](interview/PROJECT_STORY.md)
+Interview pack (record, learn-from-zero guide, Q&A): [docs/interview/](interview/README.md)
 
 ## Key design rules
 - Deterministic first: parse CFDI XML without an LLM when it exists.

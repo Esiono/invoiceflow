@@ -1,11 +1,8 @@
-# InvoiceFlow: the project story (interview prep)
+# Part 1: The record
 
-One file that explains the whole project: what it does, how it works, every decision and why,
-every eval and what it showed, every problem and how it was solved.
-It is updated after every milestone, eval run, decision, or incident (rule in `CLAUDE.md`).
-
-How to use it: read §1–§3 until you can say them without notes. Then use §5–§8 to answer
-"why" questions. §9 is a question bank: practice out loud.
+The facts: what was built, every decision and why, every eval number, every problem solved.
+Part 2 (`2_LEARN.md`) explains the concepts from zero. Part 3 (`3_INTERVIEW_QA.md`) is the
+interview practice bank. All three are updated after every decision, eval, incident or milestone.
 
 Last updated: 2026-12-07 (M2 in progress).
 
@@ -292,7 +289,7 @@ Measured cost per 1,000 invoices:
   causes.
 
 ### 7.2 Haiku date errors
-§6.3: measured, explained, fixed with one targeted prompt rule; verification pending.
+Section 6.3: measured, explained, fixed with one targeted prompt rule; verification pending.
 
 ### 7.3 CFDI parser bug: XML element truthiness
 In Python's ElementTree, an element with no children evaluates to `False`, so
@@ -320,79 +317,10 @@ so it never belongs in git.
 
 ---
 
-## 9. Interview question bank (short answers)
-
-**Why not send everything to the LLM?**
-When the XML exists, code is exact, free and instant. The LLM is for documents without XML.
-
-**How do you know your extraction is accurate?**
-An eval set where the CFDI XML is the answer key. An oracle at 100% proves the scorer works.
-Field-level accuracy, a strict "all fields correct" metric, cost and latency per approach.
-
-**Why Haiku over Sonnet?**
-(Fill in after §6.4.) Sonnet is 18× more expensive per invoice. If Haiku plus a Sonnet fallback
-reaches the same accuracy, Haiku is the default and Sonnet is used only when the rules flag an
-answer.
-
-**What was Haiku getting wrong, and how did you fix it?**
-Dates on English-labeled Mexican invoices, most likely read as MM/DD. Fixed with one prompt
-rule, then re-measured.
-
-**Why didn't your fallback catch that?**
-The rules check arithmetic. A swapped day/month is still valid arithmetic. A fallback can only
-catch what validation detects.
-
-**What would catch it?**
-A date-plausibility rule. For example, the issue date should be close to the SAT stamp date when
-the XML exists, or not in the future. Or compare against the XML when we have it.
-
-**How do you guarantee valid JSON?**
-Structured outputs with a JSON schema, then Pydantic, then business rules.
-
-**Why `Decimal`?**
-Float can't represent most cents exactly; accounting needs exact values.
-
-**What happens if the model refuses or the output is cut off?**
-`complete()` raises a typed error that carries the cost. The extractor falls back once, then
-flags the invoice for a human.
-
-**Why Bedrock and the Claude API both?**
-Bedrock gives IAM auth and AWS billing inside Lambda. The Claude API has features Bedrock lacks.
-One wrapper hides the difference.
-
-**Why bedrock-runtime and not mantle?**
-§7.1: mantle rejected our account; bedrock-runtime worked with the same credentials, and it was
-a two-line change.
-
-**What's a global inference profile?**
-An ID that lets AWS route the request to any Region with capacity. It's cheaper than
-regional/geo profiles and has higher availability.
-
-**How do you control cost?**
-Cost measured on every call; budget alarms; `--limit` on evals; cheap default model with a
-targeted fallback; planned budget action to block Bedrock at the cap.
-
-**Why SSM and not Secrets Manager?**
-Free, and rotation can't be automated for this key. Secrets Manager is for the OAuth tokens that
-do rotate.
-
-**Why not Terraform for the API key?**
-Terraform would store the plaintext value in state.
-
-**What are the weaknesses of your eval?**
-Synthetic data is easier than reality (clean fonts, no stamps or handwriting). That's why the
-scanned set exists, and why real-invoice results are reported separately; those are the numbers
-that count.
-
-**What would you do next?**
-Date-plausibility rule; scanned results; real CFDIs; then M3 deploys the pipeline on AWS.
-
----
-
-## 10. Open items (keep in sync)
+## 9. Open items (keep in sync)
 - [ ] Scanned results for the Claude approaches (M2)
 - [ ] Haiku re-check after the date fix (M2)
-- [ ] Choose the default model, fill M2.md + §6.4 + §9 (M2)
+- [ ] Choose the default model, fill M2.md, §6.4 here and the model answer in Part 3 (M2)
 - [ ] Haiku 5.5 Bedrock agreement (before M3)
 - [ ] Budget action: deny Bedrock at 100%
 - [ ] Consider a date-plausibility rule (from §6.3)
