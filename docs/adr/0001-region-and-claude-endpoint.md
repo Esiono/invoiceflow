@@ -1,5 +1,7 @@
 # ADR-0001: Region us-east-2 and the bedrock-mantle Messages API
 
+> Endpoint part superseded by [ADR-0006](0006-bedrock-runtime-instead-of-mantle.md). The region decision stands.
+
 Status: accepted (2026-11-19, revised the same day)
 
 ## Context

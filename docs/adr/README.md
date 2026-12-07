@@ -7,6 +7,7 @@
 | [0003](0003-deterministic-cfdi-parse-first.md) | Parse the CFDI XML deterministically before any LLM call | Accepted |
 | [0004](0004-eval-design.md) | Eval design: XML ground truth, synthetic + scanned + private sets | Accepted |
 | [0005](0005-structured-outputs-and-fallback.md) | Structured outputs + business-rule validation + one fallback model | Accepted |
+| [0006](0006-bedrock-runtime-instead-of-mantle.md) | Call Claude on Bedrock through bedrock-runtime, not bedrock-mantle | Accepted |
 
 Planned: Step Functions Standard vs SQS chain; agent proposes / executor writes; Claude API for
 batch and server tools; Secrets Manager for QuickBooks tokens.
