@@ -11,6 +11,132 @@ Last updated: 2026-12-07.
 
 ---
 
+## 0. The basics: why these choices
+
+Expect these early, often from a recruiter or hiring manager. Each answer is reason first, then
+what you'd do differently if the context changed.
+
+**Q: Why this project?**
+> "Three reasons:
+> - It's a real business problem. Companies that trade across the US–Mexico border retype
+>   invoices from two countries, in two formats, and mistakes in the books cost money.
+> - It has exact answers. Mexican invoices come with a legal XML file, so I can measure accuracy
+>   precisely instead of eyeballing it.
+> - It shows the whole job of an AI engineer, not just a prompt: evals, cost per request, safe
+>   writes with human approval, infrastructure and security.
+> And it fits my background: nine years in data quality, and I live on the border, in Mexicali."
+
+**Q: Why AWS?**
+> - "It's the cloud most US companies hiring for these roles run on.
+> - It offers Claude through Bedrock, so Lambda can call the model with IAM roles and no stored
+>   API key.
+> - The pipeline maps to managed services I don't have to operate: S3, Step Functions, Lambda,
+>   DynamoDB.
+> - I'd used Azure before, so AWS also widens what I can show. The design isn't AWS-specific:
+>   storage, a workflow engine, functions and a key-value store exist on every cloud."
+
+**Q: Why not Azure or GCP?**
+> "Either would work. Claude is also available on Google Cloud (Vertex AI) and in Microsoft
+> Foundry. I chose AWS for its market share in the roles I'm targeting and for Bedrock's IAM
+> integration. Moving clouds would mean changing the infrastructure code and one client
+> function, `make_client()`. Nothing above it changes."
+
+**Q: Why Ubuntu (WSL)?**
+> - "Production runs on Linux: Lambda runs Linux, and my CI runs on Ubuntu 24.04. Developing on
+>   the same OS avoids 'works on my machine' differences in paths, line endings and shell scripts.
+> - The tools are Linux-first: the AWS CLI, Terraform, uv, bash scripts.
+> - WSL gives me real Ubuntu on my Windows PC without a second computer or a virtual machine to
+>   manage."
+
+**Q: Why Python?**
+> "It's the main language for AI and data work, both official Anthropic and AWS SDKs support it,
+> Lambda runs it natively, and the libraries I need exist: Pydantic for validation, pdfplumber
+> for PDFs, pytest for tests. It's also my strongest language."
+
+**Q: Why Claude?**
+> "Strong on reading documents, including scanned PDFs, and it supports structured outputs, so
+> replies match my schema. It's available through Bedrock inside AWS, and it comes in sizes:
+> Haiku is cheap, Sonnet is stronger, which made the cost-versus-accuracy comparison possible.
+> The wrapper keeps the model choice in one file, so switching is a config change, re-checked
+> by the eval."
+
+**Q: Why serverless (Lambda, Step Functions) instead of servers or Kubernetes?**
+> "Invoice volume is bursty and small: dozens to thousands a day, not constant traffic.
+> Serverless costs nothing when idle, scales on its own, and has no servers to patch. Step
+> Functions gives retries, waits for human approval, and a visible history of every run. At
+> constant high volume, containers could be cheaper; I'd re-measure then."
+
+**Q: Why Terraform?**
+> "Infrastructure as code: every resource is reviewed in a pull request, reproducible, and can be
+> destroyed and recreated. Terraform works across clouds, and I already know it. The state is in
+> S3 with versioning, encryption and locking."
+
+**Q: Why build it yourself instead of buying an invoice-OCR product?**
+> "For a company, buying can be right. The project shows I can build and, more importantly,
+> evaluate one: per-field accuracy, cost per invoice, and controlled writes. Those are exactly the
+> questions you'd ask a vendor too."
+
+---
+
+## 0.1 Taking it to real production
+
+**Q: How would this work in a real company?**
+> "Suppliers email invoices, or staff upload them. Each one lands in S3, is extracted, validated,
+> and turned into a proposed bill. An accounts-payable clerk reviews it on a screen and approves.
+> Then it's written once to the accounting system, with an audit trail. The clerk reviews
+> instead of typing."
+
+**Q: What would you change to run it in production?** (the big one; name areas, then go deep on
+whichever they pick)
+> 1. **Real data and evals.** Build an eval set from the company's own invoices, labeled once.
+>    Run it in CI on every prompt or model change, and block the release if accuracy drops.
+> 2. **Verify CFDIs with SAT.** Check each UUID against SAT's verification service, so a fake or
+>    cancelled invoice is rejected.
+> 3. **Review screen.** A UI for the approval step that shows the PDF next to the extracted fields
+>    and highlights rule issues.
+> 4. **Monitoring.** Dashboards and alarms for:
+>    - cost per invoice;
+>    - fallback rate;
+>    - validation-issue rate;
+>    - rejection rate at approval;
+>    - latency.
+>    A rising fallback or rejection rate means the inputs or the model changed.
+> 5. **Security and compliance.**
+>    - PII redaction in logs;
+>    - encryption with customer-managed keys;
+>    - least-privilege IAM per Lambda;
+>    - data retention rules (Mexico requires keeping tax records for years);
+>    - a privacy notice for cross-border data transfer.
+> 6. **Reliability.**
+>    - idempotent writes;
+>    - retries with backoff;
+>    - a dead-letter queue for failures;
+>    - quota increases for the model;
+>    - the Batch API for backlogs.
+> 7. **Rollout.** Shadow mode first: run alongside the clerks without writing, compare results,
+>    then turn on writes for the suppliers with the best accuracy.
+> 8. **Multi-company.** Separate data per customer (tenant ID on every record), and per-customer
+>    chart of accounts and vendor list.
+
+**Q: How would you measure success in production?**
+> "Accuracy: the share of invoices approved without edits. Time: minutes per invoice before and
+> after. Cost per invoice against what the clerk's time costs. Safety: zero duplicate or
+> unapproved bills. I'd baseline the manual process before launch, so the comparison is real."
+
+**Q: What's the first thing that would break with real invoices?**
+> "Layouts and quality I haven't seen: handwritten notes, stamps over totals, multi-page invoices,
+> credit notes, partial payments, and withholdings (common in Mexico). The plan is the same as
+> with the date issue: add them to the eval, look at which fields fail, fix the prompt or the
+> rules, and re-measure."
+
+**Q: How does this project relate to the job you're applying for?**
+> "Most AI features in companies have the same shape: unstructured input, a model call, checks,
+> a human where the risk is high, and a write to a system of record. This project is that shape,
+> with evals and cost tracking, so the same approach applies to support tickets, contracts or
+> claims."
+
+---
+
 ## A. "You built this with AI": the most important angle
 
 AI engineering roles hire people to build with AI. Building this project with AI is a strength

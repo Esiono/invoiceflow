@@ -438,3 +438,9 @@ oracle check + cost and latency = a choice you can defend with numbers.
 | Idempotent | Doing it twice has the same effect as once (approve twice → one bill) |
 | Hash-chained audit | Each log entry includes a hash of the previous one, so edits are detectable |
 | Prompt injection | Text inside the input that tries to give the model instructions |
+| WSL | Windows Subsystem for Linux: real Ubuntu running inside Windows |
+| Serverless | You deploy functions and workflows; AWS runs the servers, scales them, and bills only for use |
+| Shadow mode | Running a new system alongside the current process without letting it write, to compare results safely |
+| Tenant | One customer company in a shared system; its data is kept separate |
+| Dead-letter queue | Where failed jobs go after their retries, for a human to inspect |
+| SAT CFDI verification | SAT's service that confirms a UUID exists and is not cancelled |
