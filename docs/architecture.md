@@ -37,9 +37,9 @@ flowchart LR
 
 | Milestone | Target date | Output | Status |
 |---|---|---|---|
-| M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Code done; AWS apply pending |
+| M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Done (Bedrock access pending account change) |
 | M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
-| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback; model comparison on quality and cost | Next |
+| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback; model comparison on quality and cost | Code done; paid eval run pending |
 | M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | |
 | M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | |
 | M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |

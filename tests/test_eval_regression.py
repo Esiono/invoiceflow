@@ -38,3 +38,19 @@ def test_baseline_cannot_read_scanned_pdfs(dataset: Path):
     report = run("baseline_regex", scanned)
     assert report.n_docs == 12
     assert report.header_exact_rate == 0.0
+
+
+def test_runner_counts_cost_and_fallbacks_for_paid_approaches(dataset: Path):
+    from decimal import Decimal
+
+    from invoiceflow.extraction.result import Extraction
+
+    def fake_claude(pdf: Path) -> Extraction:
+        inv = parse_cfdi_file(pdf.with_suffix(".xml"))
+        return Extraction(inv, cost_usd=Decimal("0.001"), model="fake", attempts=2)
+
+    report = run("fake", dataset, approach=fake_claude, workers=4, limit=5)
+    assert report.n_docs == 5
+    assert report.header_exact_rate == 1.0
+    assert report.cost_usd_total == Decimal("0.005")
+    assert report.fallbacks == 5
