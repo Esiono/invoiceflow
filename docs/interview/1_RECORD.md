@@ -291,8 +291,26 @@ Findings:
 - The fallback run cost slightly less than Haiku alone ($0.00053 vs $0.00054) because the fallback
   never fired; the difference is normal variation in output tokens.
 
+### 6.3b M2 run 2 (partial): Claude API, Mexican clean PDFs, new set, 40 invoices, $0.45
+(After US scope: 11 header fields, Mexican set with US buyers. The other 3 datasets failed with
+an API error; see §7.6.)
+
+| Approach | All headers | Line items | Cost/invoice | p50 latency |
+|---|---|---|---|---|
+| regex | 100% | 0% | $0 | 87 ms |
+| Haiku 5.5 | **100%** | 100% | $0.00058 | 2.8 s |
+| Sonnet 5.5 | 100% | 100% | $0.01051 | 3.3 s |
+| Haiku → Sonnet fallback | invalid: 36 of 40 calls failed (API error) | | | |
+
+Findings:
+- **The date fix is verified:** Haiku went from 2 date errors in 40 (run 1) to 0 in 40, including
+  English-labeled Mexican invoices. Measure → fix → re-measure.
+- Sonnet still costs 18× Haiku ($0.01051 vs $0.00058) for the same 100% on this set.
+- Regex is 100% on this run's 40 invoices (98.3% on all 120). Its weaknesses show on scans, line
+  items and new layouts, not here.
+
 ### 6.4 Pending
-- Paid run on all four datasets (40 invoices each, about $2): clean and scanned, Mexico and US.
+- Finish run 2: the fallback approach on Mexican clean PDFs, and all approaches on the other 3 datasets.
 - Model choice (fill in from the data):
   - if Haiku reaches ~100% on all four sets → **default Haiku 5.5, fallback Sonnet 5.5**;
   - otherwise, state the accuracy vs cost trade-off with numbers, per country.
