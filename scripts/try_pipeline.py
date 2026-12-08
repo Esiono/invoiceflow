@@ -9,6 +9,7 @@ Usage (after scripts/deploy_dev.sh): uv run python scripts/try_pipeline.py
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,7 @@ def main() -> int:
     s3 = boto3.client("s3", region_name=REGION)
     table = boto3.resource("dynamodb", region_name=REGION).Table(table_name)
 
+    started = time.time()
     run = time.strftime("%Y%m%d-%H%M%S")
     tmp = Path(tempfile.mkdtemp())
     generate(tmp / "mx", n=1, seed=11)
@@ -67,20 +69,32 @@ def main() -> int:
             break
         time.sleep(3)
 
-    print(f"\n{'Upload':<20} {'Status':<13} {'Model':<10} {'Cost USD':<10} Issues")
+    print(f"\n{'Upload':<20} {'Status':<13} {'Model':<17} {'Cost USD':<10} Issues")
     for label, iid in ids:
         item = items.get(iid)
         if item is None:
             print(f"{label:<20} not finished: check the Step Functions console")
             continue
         print(
-            f"{label:<20} {item['status']:<13} {item.get('model', ''):<10} "
+            f"{label:<20} {item['status']:<13} {item.get('model', ''):<17} "
             f"{item.get('cost_usd', '0'):<10} {', '.join(item.get('issues', [])) or '-'}"
         )
-    print(
-        "\nThe second and third rows are the same invoice ID: the duplicate upload found the "
-        "existing record,\nso Claude ran once. Open Step Functions in the console to see each run."
-    )
+    # Proof from the workflow itself: each upload started one run; read what each run returned.
+    sfn = boto3.client("stepfunctions", region_name=REGION)
+    runs = sfn.list_executions(stateMachineArn=tf_output("state_machine_arn"), maxResults=10)
+    mine = [r for r in runs["executions"] if r["startDate"].timestamp() >= started - 5]
+    print(f"\nWorkflow runs for these uploads: {len(mine)}")
+    claude_calls = 0
+    for r in sorted(mine, key=lambda r: r["startDate"]):
+        detail = sfn.describe_execution(executionArn=r["executionArn"])
+        out = json.loads(detail.get("output") or "{}")
+        if out.get("model", "").startswith("claude"):
+            claude_calls += 1
+        print(
+            f"  {r['status']:<10} status={out.get('status', '?'):<10} "
+            f"model={out.get('model') or '-':<17} duplicate={out.get('duplicate', False)}"
+        )
+    print(f"Claude calls paid: {claude_calls} (2 PDF uploads, 1 extraction)")
     return 0 if len(items) == len({iid for _, iid in ids}) else 1
 
 
