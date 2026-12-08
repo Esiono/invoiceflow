@@ -14,14 +14,15 @@ from invoiceflow.llm.pricing import TokenUsage, cost_usd
 Provider = Literal["bedrock", "anthropic"]
 
 # Pinned model IDs. Change them only here, and only after an eval run.
-# Bedrock IDs checked 2026-11-19 at:
-# platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
+# Bedrock uses the bedrock-runtime endpoint (InvokeModel), see ADR-0006.
+# These are global cross-Region inference profile IDs, checked 2026-12-07 on the
+# AWS model cards. Haiku 4.5 needs a profile ID; its bare model ID is not served on demand.
 MODEL_IDS: dict[str, dict[str, str]] = {
     "bedrock": {
-        "haiku": "anthropic.claude-haiku-5-5",
-        "haiku-4-5": "anthropic.claude-haiku-4-5",
-        "sonnet": "anthropic.claude-sonnet-5-5",
-        "opus": "anthropic.claude-opus-5-5",
+        "haiku": "global.anthropic.claude-haiku-5-5",
+        "haiku-4-5": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "sonnet": "global.anthropic.claude-sonnet-5-5",
+        "opus": "global.anthropic.claude-opus-5-5",
     },
     "anthropic": {
         "haiku": "claude-haiku-5-5",
@@ -96,8 +97,9 @@ def make_client(
 ) -> Any:
     """SDK retries 408/409/429/>=500 and connection errors with backoff; never 400/401."""
     if provider == "bedrock":
-        # SigV4 via the standard AWS credential chain (our SSO profile).
-        return anthropic.AnthropicBedrockMantle(
+        # bedrock-runtime InvokeModel, signed with SigV4 from the standard AWS
+        # credential chain (AWS_PROFILE=invoiceflow locally, the IAM role in Lambda).
+        return anthropic.AnthropicBedrock(
             aws_region=aws_region, max_retries=max_retries, timeout=timeout_s
         )
     if provider == "anthropic":
@@ -115,7 +117,9 @@ def complete(
     messages: list[dict[str, Any]],
     system: str | None = None,
     max_tokens: int = 1024,
+    **params: Any,
 ) -> LLMResult:
+    """`params` are passed to messages.create unchanged (e.g. output_config, tools, tool_choice)."""
     try:
         model = MODEL_IDS[provider][tier]
     except KeyError as exc:
@@ -124,6 +128,7 @@ def complete(
     kwargs: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "messages": messages}
     if system is not None:
         kwargs["system"] = system
+    kwargs.update(params)
 
     started = time.perf_counter()
     message = client.messages.create(**kwargs)
