@@ -14,7 +14,11 @@ Public reports show the same restriction on Claude 5.x on Bedrock:
 - the error points to AWS Sales;
 - support cases have gone unanswered for weeks.
 
-It's an AWS entitlement decision that we can't change in code or IAM.
+**Root cause (found 2026-12-07 in the Bedrock console's model page):** the account's Bedrock
+quota for Claude Haiku 5.5 is **0 tokens per minute** (the AWS default is 10M). Bedrock answers
+every call to a model with a zero quota with "not available for this account". The quota for
+Haiku 4.5 is normal (50 requests/min, 5M tokens/min), which is why it works. Only AWS can raise a
+quota: a Service Quotas increase request, which AWS may decline for new accounts.
 
 ## Options
 | Option | Model the eval chose? | Secret in the cloud? | Available now? |
@@ -41,6 +45,9 @@ Option 3, with Bedrock kept as a switch:
   - readable only by this role and admins;
   - spend capped by the Claude Console's limits and the AWS budget;
   - rotation is a one-line script (`scripts/store_api_key.sh`).
+- **To switch back to Bedrock:** request the quota increase (Service Quotas, Bedrock,
+  "Global cross-Region model inference tokens per minute" for Haiku 5.5 and Sonnet 5.5). When
+  it's approved, set `llm_provider = "bedrock"`.
 - **Next step to remove the secret:** Claude API Workload Identity Federation (the Lambda's AWS
   identity exchanged for short-lived Claude API credentials), or Bedrock once AWS enables
   Claude 5.x.
