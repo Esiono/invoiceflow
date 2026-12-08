@@ -33,7 +33,18 @@ uv pip install \
 cp -r src/invoiceflow "$PKG/"
 find "$PKG" -name "__pycache__" -type d -prune -exec rm -rf {} +
 
-# Fixed timestamps: the same code gives the same zip, so Terraform only redeploys on real changes.
-find "$PKG" -exec touch -t 202601010000 {} +
-(cd "$PKG" && zip -q -r -X "$BUILD/extract.zip" .)
+# Zip with Python (no "zip" program needed). Sorted paths and a fixed timestamp: the same code
+# gives the same zip, so Terraform only redeploys on real changes.
+uv run --no-project python - "$PKG" "$BUILD/extract.zip" <<'PY'
+import sys, zipfile
+from pathlib import Path
+
+src, out = Path(sys.argv[1]), Path(sys.argv[2])
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+    for path in sorted(p for p in src.rglob("*") if p.is_file()):
+        info = zipfile.ZipInfo(path.relative_to(src).as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
+        info.external_attr = (path.stat().st_mode & 0o777) << 16  # keep file permissions
+        info.compress_type = zipfile.ZIP_DEFLATED
+        zf.writestr(info, path.read_bytes())
+PY
 echo "Built $BUILD/extract.zip ($(du -h "$BUILD/extract.zip" | cut -f1))"
