@@ -147,3 +147,25 @@ def test_failed_invoice_can_be_claimed_again(aws, docs):
     aws[1].put_item(Item={"invoice_id": iid, "status": "failed"})  # set by the workflow's Catch
     claude = FakeExtractor(truth)
     assert process(event, deps(aws, claude))["status"] == "extracted" and claude.calls == 1
+
+
+def test_url_encoded_key_from_the_event_is_resolved(aws, docs):
+    event = upload(aws[0], docs["mx_xml"], "inbox/factura 1.xml")
+    event["key"] = "inbox/factura+1.xml"  # how S3 events can encode a space
+    assert process(event, deps(aws, FakeExtractor()))["status"] == "extracted"
+
+
+def test_infrastructure_error_releases_the_claim_for_a_retry(aws, docs):
+    class Broken(FakeExtractor):
+        def extract(self, data: bytes) -> Extraction:
+            raise ConnectionError("Bedrock unreachable")
+
+    event = upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf")
+    with pytest.raises(ConnectionError):
+        process(event, deps(aws, Broken()))
+    iid = invoice_id(event["key"], event["etag"].strip('"'))
+    item = aws[1].get_item(Key={"invoice_id": iid})["Item"]
+    assert (item["status"], item["reason"]) == ("failed", "ConnectionError")
+
+    truth = Invoice.model_validate_json(docs["us_json"].read_bytes())
+    assert process(event, deps(aws, FakeExtractor(truth)))["status"] == "extracted"

@@ -9,11 +9,15 @@ dependencies = [
     "anthropic[bedrock]>=2,<3",  # exact versions are pinned in uv.lock
     "boto3>=1.35,<2",
     "defusedxml>=0.7,<1",
-    "pdfplumber>=0.11,<1",
     "pydantic>=2,<3",
 ]
 
 [dependency-groups]
+# The regex baseline and the eval read PDFs locally; production sends PDFs to Claude and
+# never parses them itself, so pdfplumber stays out of the Lambda package (-60 MB).
+eval = [
+    "pdfplumber>=0.11,<1",
+]
 dev = [
     "botocore[crt]>=1.40,<2",
     "faker>=30,<40",
@@ -22,6 +26,9 @@ dev = [
     "reportlab>=4,<5",
     "ruff>=0.6,<1",
 ]
+
+[tool.uv]
+default-groups = ["dev", "eval"]  # `uv sync` installs everything for local work and CI
 
 [build-system]
 requires = ["hatchling"]
