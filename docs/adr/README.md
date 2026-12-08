@@ -9,6 +9,7 @@
 | [0005](0005-structured-outputs-and-fallback.md) | Structured outputs + business-rule validation + one fallback model | Accepted |
 | [0006](0006-bedrock-runtime-instead-of-mantle.md) | Call Claude on Bedrock through bedrock-runtime, not bedrock-mantle | Accepted |
 | [0007](0007-us-mexico-scope.md) | Scope is US–Mexico cross-border invoices, not Mexico only | Accepted |
+| [0008](0008-default-model-haiku-with-sonnet-fallback.md) | Default extraction model: Haiku 5.5, with Sonnet 5.5 as fallback | Accepted |
 
 Planned: Step Functions Standard vs SQS chain; agent proposes / executor writes; Claude API for
 batch and server tools; Secrets Manager for QuickBooks tokens.

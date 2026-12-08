@@ -4,8 +4,11 @@ Accounts-payable automation for **US–Mexico cross-border** invoices: evaluated
 Mexican CFDIs and US invoices, approval-gated agent writes, tamper-evident audit log and cost
 per invoice. Built on AWS with Claude (Amazon Bedrock and the Claude API).
 
-**Status:** M0–M1 done. M2 (Claude extraction for Mexican and US invoices) in progress. The full
-README (demo, architecture, eval results, cost per run, 5-minute setup) ships with v1.0.
+**Status:** M0–M2 done. Claude extraction for Mexican and US invoices, chosen by eval:
+Haiku 5.5 with a Sonnet 5.5 fallback got 160 of 160 invoices fully right (clean and scanned, both
+countries) at about $0.00055 per invoice, about 1/18 of Sonnet alone
+([ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md)). The full README (demo,
+architecture, cost per run, 5-minute setup) ships with v1.0.
 
 - Planned architecture and milestones: [docs/architecture.md](docs/architecture.md)
 - Decisions: [docs/adr/](docs/adr/)

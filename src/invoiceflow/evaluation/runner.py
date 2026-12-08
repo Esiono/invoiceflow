@@ -120,7 +120,10 @@ def _run_one(approach: Approach, doc_id: str, truth: Path, pdf: Path) -> _DocRes
         result = approach(pdf)
     except ExtractionFailed as exc:
         return _DocResult(
-            score_document(doc_id, expected, None, str(exc)), exc.cost_usd, None, True
+            score_document(doc_id, expected, None, str(exc)),
+            exc.cost_usd,
+            None,
+            exc.attempts > 1,  # only approaches with a fallback model can have used it
         )
     except Exception as exc:  # one bad document must not stop the whole eval
         msg = f"{type(exc).__name__}: {exc}"
