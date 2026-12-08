@@ -415,7 +415,11 @@ nobody running a server.
   - Step Functions may invoke *this* Lambda;
   - the Lambda may read `inbox/`, write *this* table, and call *two* Claude models.
 - That's **least privilege**: if one piece is compromised, it can't do anything else.
-- The Lambda calls Bedrock with its role, so **there is no API key anywhere in the cloud**.
+- **Where Claude is called from (ADR-0010):**
+  - The design calls Claude on Bedrock with the role, so there's no key at all.
+  - AWS doesn't offer Claude 5.x on Bedrock to this account yet. So for now the Lambda calls the
+    **Claude API**: its role reads the key from SSM (encrypted), once per container.
+  - One setting (`LLM_PROVIDER`) switches between the two; the models and the code are the same.
 
 **The Bedrock permission needs three parts per model** (global inference profiles):
 1. Permission to use the global profile `global.anthropic.claude-haiku-5-5` in us-east-2.
@@ -470,7 +474,7 @@ nobody running a server.
 - **uv:** installs Python packages from a lockfile (`uv.lock`), so every machine gets the same
   versions.
 - **ruff:** finds code problems and enforces formatting.
-- **pytest:** 83 automated tests, run on every change.
+- **pytest:** 84 automated tests, run on every change.
 - **ADR (architecture decision record):** a short file per decision (context, options, choice,
   consequences), in `docs/adr/`.
 

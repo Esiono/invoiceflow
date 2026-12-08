@@ -495,9 +495,25 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > retried at all: it goes to human review."
 
 **Q: Where are the credentials?**
-> "There are none to manage. The Lambda's IAM role is allowed to call exactly two Claude models,
-> only through their global inference profiles. Locally I use `aws login`, which gives temporary
-> credentials."
+> "One secret: the Claude API key, in SSM Parameter Store, KMS-encrypted. The Lambda's role can
+> read only that parameter and decrypt only through SSM. The Lambda receives the parameter's
+> name, never the value, and it's never in Terraform state or logs. I designed for zero secrets
+> with Bedrock and the IAM role, and that path is one setting away. Locally I use `aws login`,
+> which gives temporary credentials."
+
+**Q: Why the Claude API and not Bedrock, if you built for Bedrock?**
+> "After deploying, AWS refused Claude Haiku 5.5 on Bedrock for my account, even with the
+> Marketplace agreements active, and Haiku 4.5 worked. Public reports show it's an AWS
+> restriction on Claude 5.x that only Sales or Support can lift, and people wait weeks. I
+> compared waiting, using Haiku 4.5 on Bedrock (not the model my eval chose, and about ten
+> times the price) and the Claude API. I chose the Claude API with the key in SSM, and kept
+> Bedrock as a one-line switch. Because every model call goes through one wrapper with a
+> provider parameter, the change was one function and a few lines of Terraform."
+
+**Q: How would you remove that last secret?**
+> "Either Bedrock once AWS enables Claude 5.x, which needs no code change, just the setting, or
+> Workload Identity Federation for the Claude API. With WIF, the Lambda's AWS identity is
+> exchanged for short-lived Claude API credentials, so there's no long-lived key at all."
 
 **Q: Why does the Bedrock permission have three parts?**
 > "With global cross-Region inference, AWS picks the Region at run time. So the role needs the

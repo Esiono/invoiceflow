@@ -63,8 +63,9 @@ I chose models with an eval set I built, measuring accuracy, cost per invoice an
    with `{bucket, key, etag}`.
 3. **Claim:** the extract Lambda computes `invoice_id = sha256(key#etag)` and *claims* it with a
    DynamoDB conditional write. A duplicate finds the claim and stops, so it isn't paid twice.
-4. **Extract:** XML → the parser ($0); PDF → Claude on Bedrock (Haiku, Sonnet fallback), through
-   the Lambda's IAM role with no API key. A PDF whose XML is also in the inbox is skipped.
+4. **Extract:** XML → the parser ($0); PDF → Claude (Haiku 5.5, Sonnet 5.5 fallback) through the
+   Claude API, with the key read from SSM by the Lambda's IAM role (ADR-0010). Bedrock is one
+   setting away, for when AWS enables Claude 5.x. A PDF whose XML is also in the inbox is skipped.
 5. **Validate and store:** the rules run, and the status (`extracted` / `needs_review` /
    `skipped`), the invoice JSON, issues, cost and model go to DynamoDB.
 6. **Route:** the workflow ends in Extracted or NeedsReview (the M6 approval gate goes there).
@@ -88,7 +89,7 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | Serverless and reliability | Event-driven pipeline, claim-then-process idempotency, retry only what is safe to retry (ADR-0009) |
 | Security | No secrets in the cloud (IAM role → Bedrock), least-privilege roles, TLS-only encrypted bucket, no personal data in logs, defusedxml, prompt-injection rule, MFA |
 | Debugging and code review | Bedrock 403 traced layer by layer (§7.1); RFC-check bug found in a review (§7.5) |
-| Engineering hygiene | uv, ruff, pytest (83 tests, incl. emulated AWS with moto), CI validates Terraform, 9 ADRs, pinned versions |
+| Engineering hygiene | uv, ruff, pytest (84 tests, incl. emulated AWS with moto), CI validates Terraform, 10 ADRs, pinned versions |
 
 ---
 
@@ -99,7 +100,7 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | M0 Foundations | Repo, uv, ruff, pytest, CI; AWS account, MFA, budget ($25 with alerts), Terraform state bucket; `complete()` + pricing; smoke test | Done |
 | M1 Eval set + baseline | `Invoice` schema, CFDI parser, synthetic generator (3 layouts + scanned copies), regex baseline, scoring, runner | Done |
 | M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
-| M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; Bedrock via IAM role; claim-then-process (ADR-0009) | Code done (PR #4); deploy + try pending |
+| M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; claim-then-process (ADR-0009); Claude API while Bedrock blocks 5.x (ADR-0010) | Deployed (18 resources); end-to-end try pending |
 | M4+M5 | PII redaction, injection tests, posting agent | Jan 5 |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
 | M7 | v1.0.0: README, video, interview pack | Jan 17 |
@@ -233,6 +234,20 @@ Root has MFA and 0 access keys. Workload Identity Federation is planned for Lamb
 **D19. Bedrock through the Lambda's IAM role; no WIF in M3 (ADR-0009).**
 Inside AWS, the role is the identity: there's no key to store, rotate or leak. WIF is only needed
 for Claude API features Bedrock lacks (for example the Batch API), so it's deferred.
+
+**D19b. Claude API from Lambda while Bedrock blocks Claude 5.x (ADR-0010).**
+- **Why:** after deploying, Bedrock refused Haiku 5.5 with "not available for this account",
+  even with the agreements active and the account authorized. Public reports show this is an
+  AWS restriction on Claude 5.x that only AWS Sales or Support can lift, often after weeks.
+- **What:**
+  - `LLM_PROVIDER=anthropic` by default: the key is read from SSM once per container, and the
+    role can read only that parameter and decrypt only through SSM;
+  - `LLM_PROVIDER=bedrock` switches back with no code change.
+- **Rejected:**
+  - waiting (it would block v0.1);
+  - Bedrock with Haiku 4.5 (not the eval winner, and about 10× the price).
+- **Trade-off:** one encrypted secret exists. Workload Identity Federation or Bedrock removes it
+  later.
 
 **D20. Claim, then process (ADR-0009).**
 - `invoice_id = sha256(S3 key + ETag)`, and a conditional put marks it `processing` before any
@@ -496,6 +511,25 @@ it never belongs in git.
 - **Lesson:** sanity-check every number in a results table against what is possible. A fallback
   count on a no-fallback approach is impossible, so it's a bug.
 
+### 7.8 The cloud provider blocked the model we chose
+- **Situation:** the pipeline deployed fine (18 resources), but Bedrock refused Claude Haiku 5.5
+  with 403, even after the Marketplace agreements showed `AVAILABLE`. Haiku 4.5 worked on the
+  same account.
+- **Task:** ship v0.1 with the model the eval chose, without waiting weeks on AWS.
+- **Action:**
+  - checked public reports: the same error hits accounts of every age, and support cases go
+    unanswered, so it's an AWS entitlement decision, not my configuration;
+  - compared 3 options (wait, Bedrock Haiku 4.5, Claude API) on model fit, secrets and
+    availability;
+  - switched the Lambda to the Claude API with the key in SSM, with least-privilege read and
+    decrypt;
+  - kept Bedrock as a one-setting switch;
+  - recorded the decision in ADR-0010.
+- **Result:** the same models and the same eval numbers in production. A test checks the switch
+  builds the right client. About 1 hour from the block to the fix.
+- **Lesson:** design for provider changes. Because every LLM call goes through one wrapper with a
+  provider parameter, changing the cloud path touched one function and a few lines of Terraform.
+
 ---
 
 ## 8. Security and responsible AI
@@ -508,8 +542,11 @@ it never belongs in git.
   (M6).
 - Real invoices live in `data/private/`, are never committed, and their eval results are never
   saved.
-- **No secret in the cloud:** the Lambda calls Bedrock with its IAM role, limited to two models
-  through their global profiles.
+- **One secret, tightly held:** the Claude API key lives in SSM SecureString (KMS-encrypted). The
+  Lambda's role may read only that parameter and decrypt only through SSM. The Lambda gets the
+  parameter's name, never the value, and the value is never in Terraform, state or logs. With
+  `LLM_PROVIDER=bedrock` there's no secret at all (the role is limited to two models through
+  their global profiles).
 - **Least privilege:** three roles. The Lambda reads `inbox/` and writes one table; Step Functions
   can only invoke that Lambda; EventBridge can only start that workflow.
 - **Logs** carry IDs, status, cost and issue codes only: no names, tax IDs, amounts or file names.
