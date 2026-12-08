@@ -198,9 +198,15 @@ def process(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
 _deps: Deps | None = None
 
 
-def _default_deps() -> Deps:
-    import boto3  # imported here so unit tests can inject their own clients
+def make_extractor(provider: str) -> Any:
+    """Claude extractor for the chosen provider (ADR-0010).
 
+    - "anthropic" (default): the Claude API. The key is read once per container from SSM
+      SecureString, using the Lambda's IAM role; it never appears in code, Terraform or logs.
+    - "bedrock": Claude on Bedrock through the role, no key at all. Switch back here when AWS
+      enables Claude 5.x models on Bedrock for this account.
+    """
+    from invoiceflow import config
     from invoiceflow.extraction.claude_extract import (
         DEFAULT_FALLBACK_TIER,
         DEFAULT_TIER,
@@ -208,9 +214,25 @@ def _default_deps() -> Deps:
     )
     from invoiceflow.llm.client import make_client
 
-    def extractor() -> ClaudeExtractor:
-        client = make_client("bedrock", aws_region=os.environ["AWS_REGION"])
-        return ClaudeExtractor(client, "bedrock", DEFAULT_TIER, fallback_tier=DEFAULT_FALLBACK_TIER)
+    if provider == "bedrock":
+        client = make_client("bedrock", aws_region=config.aws_region())
+    elif provider == "anthropic":
+        client = make_client("anthropic", api_key=config.anthropic_api_key())
+    else:
+        raise ValueError(f"LLM_PROVIDER must be 'anthropic' or 'bedrock', not {provider!r}")
+    return ClaudeExtractor(client, provider, DEFAULT_TIER, fallback_tier=DEFAULT_FALLBACK_TIER)
+
+
+def _default_deps() -> Deps:
+    import boto3  # imported here so unit tests can inject their own clients
+
+    cache: dict[str, Any] = {}
+
+    def extractor() -> Any:
+        # Built on the first PDF and reused: one SSM read per container, not per invoice.
+        if "x" not in cache:
+            cache["x"] = make_extractor(os.environ.get("LLM_PROVIDER", "anthropic"))
+        return cache["x"]
 
     return Deps(
         s3=boto3.client("s3"),
