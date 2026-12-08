@@ -466,6 +466,12 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 
 ## G2. The deployed pipeline (M3)
 
+**Q: Does it actually run?**
+> "Yes. It's deployed on AWS. In the first end-to-end run, a Mexican CFDI XML came out
+> 'extracted' at zero cost, a US invoice PDF was extracted by Haiku 5.5 for about five hundredths
+> of a cent ($0.00049), and uploading the same PDF again was recognized as the same invoice. A
+> script does those three uploads and prints each workflow run's result, so I can show it live."
+
 **Q: Walk me through what happens when an invoice is uploaded.**
 > "S3 emits an 'Object Created' event. An EventBridge rule matches the inbox prefix and starts a
 > Step Functions workflow with just the bucket, key and ETag. The extract Lambda claims the

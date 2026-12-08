@@ -70,6 +70,21 @@ I chose models with an eval set I built, measuring accuracy, cost per invoice an
    `skipped`), the invoice JSON, issues, cost and model go to DynamoDB.
 6. **Route:** the workflow ends in Extracted or NeedsReview (the M6 approval gate goes there).
 
+### First end-to-end run on AWS (2026-12-08)
+`scripts/try_pipeline.py` uploaded 3 files to the deployed pipeline:
+
+| Upload | Status | Model | Cost |
+|---|---|---|---|
+| Mexican CFDI XML | extracted | cfdi-xml (parser) | $0 |
+| US invoice PDF | extracted | claude-haiku-5-5 (Claude API) | $0.00049 |
+| Same US PDF again | recognized: same invoice ID, already extracted | (no new call) | $0 |
+
+- Deploy: 18 resources created. The redeploy for ADR-0010 changed 2 in place (Lambda settings
+  and the role's policy), with nothing added or destroyed.
+- The duplicate check is proven by unit tests against emulated DynamoDB (0 extra model calls).
+  On AWS, the try script reads each workflow run's output, where the duplicate run returns
+  `"duplicate": true`.
+
 ### Planned (M4–M7)
 Posting agent → approval gate with a task token → idempotent executor → QuickBooks sandbox.
 A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
@@ -100,7 +115,7 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | M0 Foundations | Repo, uv, ruff, pytest, CI; AWS account, MFA, budget ($25 with alerts), Terraform state bucket; `complete()` + pricing; smoke test | Done |
 | M1 Eval set + baseline | `Invoice` schema, CFDI parser, synthetic generator (3 layouts + scanned copies), regex baseline, scoring, runner | Done |
 | M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
-| M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; claim-then-process (ADR-0009); Claude API while Bedrock blocks 5.x (ADR-0010) | Deployed (18 resources); end-to-end try pending |
+| M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; claim-then-process (ADR-0009); Claude API while Bedrock blocks 5.x (ADR-0010) | Done 2026-12-08: deployed (18 resources), end-to-end run passed (XML $0, PDF $0.00049) |
 | M4+M5 | PII redaction, injection tests, posting agent | Jan 5 |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
 | M7 | v1.0.0: README, video, interview pack | Jan 17 |
@@ -564,7 +579,9 @@ it never belongs in git.
 - [x] Paid run on all 4 datasets (M2)
 - [x] Choose the default model (ADR-0008)
 - [x] Merge PR #3 (M2)
-- [ ] M3: create the Bedrock agreements for Haiku 5.5 and Sonnet 5.5, deploy, run try_pipeline, record the results, merge PR #4, tag v0.1.0
+- [x] M3: deploy, run try_pipeline, record the results
+- [ ] Merge PR #4, tag v0.1.0
+- [ ] Bedrock: check the Haiku 5.5 quota now and then (declined for account history); switch with `llm_provider = "bedrock"` when it's non-zero
 - [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)
 - [ ] Haiku 5.5 Bedrock agreement (before M3)
 - [ ] Budget action: deny Bedrock at 100%
