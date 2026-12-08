@@ -1,5 +1,7 @@
 # ADR-0003: Parse the CFDI XML deterministically before any LLM call
 
+> Scope extended to US invoices by [ADR-0007](0007-us-mexico-scope.md): US invoices have no legal XML, so they always use the LLM path.
+
 Status: accepted (2026-12-06)
 
 ## Context
