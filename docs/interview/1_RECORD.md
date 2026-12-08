@@ -517,8 +517,10 @@ it never belongs in git.
   same account.
 - **Task:** ship v0.1 with the model the eval chose, without waiting weeks on AWS.
 - **Action:**
-  - checked public reports: the same error hits accounts of every age, and support cases go
-    unanswered, so it's an AWS entitlement decision, not my configuration;
+  - checked public reports: the same error hits accounts of every age;
+  - found the precise cause on the model's console page: the account's quota for Haiku 5.5 is
+    **0 tokens per minute** (default 10M). Bedrock reports a zero quota as "not available for
+    this account". Haiku 4.5 has normal quotas, which is why it worked;
   - compared 3 options (wait, Bedrock Haiku 4.5, Claude API) on model fit, secrets and
     availability;
   - switched the Lambda to the Claude API with the key in SSM, with least-privilege read and
@@ -527,7 +529,9 @@ it never belongs in git.
   - recorded the decision in ADR-0010.
 - **Result:** the same models and the same eval numbers in production. A test checks the switch
   builds the right client. About 1 hour from the block to the fix.
-- **Lesson:** design for provider changes. Because every LLM call goes through one wrapper with a
+- **Follow-up:** requested the quota increase; Bedrock is one setting away once AWS approves it.
+- **Lesson:** an error message can hide the real cause ("not available" was a zero quota), so
+  check every layer. And design for provider changes. Because every LLM call goes through one wrapper with a
   provider parameter, changing the cloud path touched one function and a few lines of Terraform.
 
 ---
