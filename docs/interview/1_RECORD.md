@@ -292,25 +292,27 @@ Findings:
   never fired; the difference is normal variation in output tokens.
 
 ### 6.3b M2 run 2 (partial): Claude API, Mexican clean PDFs, new set, 40 invoices, $0.45
-(After US scope: 11 header fields, Mexican set with US buyers. The other 3 datasets failed with
-an API error; see §7.6.)
+(After US scope: 11 header fields, Mexican set with US buyers. The first attempt failed partway
+because the Claude API credit ran out (§7.6); the fallback row is from the re-run.)
 
 | Approach | All headers | Line items | Cost/invoice | p50 latency |
 |---|---|---|---|---|
 | regex | 100% | 0% | $0 | 87 ms |
 | Haiku 5.5 | **100%** | 100% | $0.00058 | 2.8 s |
 | Sonnet 5.5 | 100% | 100% | $0.01051 | 3.3 s |
-| Haiku → Sonnet fallback | invalid: 36 of 40 calls failed (API error) | | | |
+| Haiku → Sonnet fallback (re-run after credit top-up, $0.02) | 100% | 100% | $0.00056 | 2.6 s |
 
 Findings:
 - **The date fix is verified:** Haiku went from 2 date errors in 40 (run 1) to 0 in 40, including
   English-labeled Mexican invoices. Measure → fix → re-measure.
 - Sonnet still costs 18× Haiku ($0.01051 vs $0.00058) for the same 100% on this set.
+- The fallback approach used 0 fallbacks: Haiku passed every rule on its own, so it cost the same
+  as Haiku alone.
 - Regex is 100% on this run's 40 invoices (98.3% on all 120). Its weaknesses show on scans, line
   items and new layouts, not here.
 
 ### 6.4 Pending
-- Finish run 2: the fallback approach on Mexican clean PDFs, and all approaches on the other 3 datasets.
+- Finish run 2: all approaches on the other 3 datasets (scanned MX, US, scanned US).
 - Model choice (fill in from the data):
   - if Haiku reaches ~100% on all four sets → **default Haiku 5.5, fallback Sonnet 5.5**;
   - otherwise, state the accuracy vs cost trade-off with numbers, per country.
@@ -393,7 +395,9 @@ it never belongs in git.
 - **Problem:** the table showed only "errors: 40". The runner kept the error text per invoice but
   never printed or saved it, so the cause was invisible. It also kept calling the API 440 more
   times with the same failure.
+- **Root cause:** the Claude API prepaid credit ran out mid-run.
 - **Action:**
+  - topped up the credit, and re-ran only the missing parts (not the parts already measured);
   - the report now lists each distinct error message and how many invoices hit it;
   - the CLI prints them;
   - a stop rule halts an approach after 5 identical errors in a row, and skips it on later
