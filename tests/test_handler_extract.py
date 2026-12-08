@@ -169,3 +169,15 @@ def test_infrastructure_error_releases_the_claim_for_a_retry(aws, docs):
 
     truth = Invoice.model_validate_json(docs["us_json"].read_bytes())
     assert process(event, deps(aws, FakeExtractor(truth)))["status"] == "extracted"
+
+
+def test_provider_switch_builds_the_right_client(monkeypatch):
+    from invoiceflow.handlers.extract import make_extractor
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")  # config reads env before SSM
+    api = make_extractor("anthropic")
+    assert (api.provider, api.tier, api.fallback_tier) == ("anthropic", "haiku", "sonnet")
+    assert type(api.client).__name__ == "Anthropic"
+    assert type(make_extractor("bedrock").client).__name__ == "AnthropicBedrock"
+    with pytest.raises(ValueError):
+        make_extractor("openai")

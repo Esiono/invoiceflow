@@ -10,7 +10,8 @@
 | [0006](0006-bedrock-runtime-instead-of-mantle.md) | Call Claude on Bedrock through bedrock-runtime, not bedrock-mantle | Accepted |
 | [0007](0007-us-mexico-scope.md) | Scope is US–Mexico cross-border invoices, not Mexico only | Accepted |
 | [0008](0008-default-model-haiku-with-sonnet-fallback.md) | Default extraction model: Haiku 5.5, with Sonnet 5.5 as fallback | Accepted |
-| [0009](0009-m3-pipeline-design.md) | M3 pipeline: Bedrock via the Lambda role, one extract step, claim-then-process | Accepted |
+| [0009](0009-m3-pipeline-design.md) | M3 pipeline: Bedrock via the Lambda role, one extract step, claim-then-process | Accepted (decision 1 changed by 0010) |
+| [0010](0010-claude-api-while-bedrock-blocks-claude-5.md) | Lambda calls the Claude API while Bedrock blocks Claude 5.x; Bedrock stays a switch | Accepted |
 
 Planned: Step Functions Standard vs SQS chain; agent proposes / executor writes; Claude API for
 batch and server tools; Secrets Manager for QuickBooks tokens.

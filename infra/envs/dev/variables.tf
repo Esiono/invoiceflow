@@ -34,3 +34,23 @@ variable "log_retention_days" {
   type    = number
   default = 14
 }
+
+variable "llm_provider" {
+  description = <<-EOT
+    Where the Lambda calls Claude: "anthropic" (Claude API, key from SSM) or "bedrock" (IAM role,
+    no key). Claude API by default while AWS does not offer Claude 5.x on Bedrock to this
+    account (ADR-0010).
+  EOT
+  type        = string
+  default     = "anthropic"
+  validation {
+    condition     = contains(["anthropic", "bedrock"], var.llm_provider)
+    error_message = "llm_provider must be \"anthropic\" or \"bedrock\"."
+  }
+}
+
+variable "api_key_param" {
+  description = "SSM SecureString holding the Claude API key (created by scripts/store_api_key.sh, never by Terraform)"
+  type        = string
+  default     = "/invoiceflow/dev/anthropic-api-key"
+}

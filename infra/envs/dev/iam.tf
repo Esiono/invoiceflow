@@ -54,6 +54,26 @@ data "aws_iam_policy_document" "extract" {
     resources = [aws_dynamodb_table.invoices.arn]
   }
 
+  # Claude API path (ADR-0010): read exactly one parameter, the API key. SecureString values
+  # are encrypted with the AWS-managed "aws/ssm" KMS key, so decrypting is also needed, but
+  # only when the request comes through SSM in this Region.
+  statement {
+    sid       = "ReadApiKey"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${var.region}:${local.account_id}:parameter${var.api_key_param}"]
+  }
+
+  statement {
+    sid       = "DecryptApiKeyViaSsm"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"] # the aws/ssm key ID differs per account; the condition limits its use
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.${var.region}.amazonaws.com"]
+    }
+  }
+
   # Bedrock global cross-Region inference needs three grants per model (AWS docs,
   # "Global cross-Region inference", IAM policy requirements):
   # 1. the inference profile in our Region,

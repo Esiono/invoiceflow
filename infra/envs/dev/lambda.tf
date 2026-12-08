@@ -18,7 +18,9 @@ resource "aws_lambda_function" "extract" {
 
   environment {
     variables = {
-      TABLE_NAME = aws_dynamodb_table.invoices.name
+      TABLE_NAME              = aws_dynamodb_table.invoices.name
+      LLM_PROVIDER            = var.llm_provider
+      ANTHROPIC_API_KEY_PARAM = var.api_key_param # the name only; the value stays in SSM
     }
   }
 
