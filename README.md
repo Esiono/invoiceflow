@@ -4,13 +4,14 @@ Accounts-payable automation for **US–Mexico cross-border** invoices: evaluated
 Mexican CFDIs and US invoices, approval-gated agent writes, tamper-evident audit log and cost
 per invoice. Built on AWS with Claude (Amazon Bedrock and the Claude API).
 
-**Status:** M0–M2 done. Claude extraction for Mexican and US invoices, chosen by eval:
+**Status:** M0–M3 done (v0.1.0). Claude extraction for Mexican and US invoices, chosen by eval:
 Haiku 5.5 with a Sonnet 5.5 fallback got 160 of 160 invoices fully right (clean and scanned, both
 countries) at about $0.00055 per invoice, about 1/18 of Sonnet alone
 ([ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md)).
-M3 (in review): the pipeline on AWS. Upload to S3, then EventBridge, Step Functions and a Lambda
+M3 (v0.1.0): the pipeline runs on AWS. Upload to S3, then EventBridge, Step Functions and a Lambda
 (XML parser or Claude: the Claude API for now, Bedrock as a switch; [ADR-0010](docs/adr/0010-claude-api-while-bedrock-blocks-claude-5.md)) write the result to DynamoDB.
 Duplicates are never paid twice ([ADR-0009](docs/adr/0009-m3-pipeline-design.md)).
+First run: a Mexican CFDI XML extracted for $0, a US invoice PDF for $0.00049.
 
 - Planned architecture and milestones: [docs/architecture.md](docs/architecture.md)
 - Decisions: [docs/adr/](docs/adr/)
