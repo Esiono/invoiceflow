@@ -31,3 +31,6 @@ jobs:
       - run: terraform -chdir=infra/bootstrap fmt -check
       - run: terraform -chdir=infra/bootstrap init -backend=false
       - run: terraform -chdir=infra/bootstrap validate
+      - run: terraform -chdir=infra/envs/dev fmt -check
+      - run: terraform -chdir=infra/envs/dev init -backend=false
+      - run: terraform -chdir=infra/envs/dev validate

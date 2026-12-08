@@ -25,3 +25,4 @@ data/private/
 Thumbs.db
 .DS_Store
 evals/data/
+build/

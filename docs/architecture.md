@@ -9,13 +9,12 @@ flowchart LR
   S3 -->|ObjectCreated| EB[EventBridge]
   EB --> SF[Step Functions Standard]
   SF --> X[Extract Lambda<br/>XML parse or Claude]
-  X --> V[Validate Lambda<br/>schema + business rules]
-  V --> A[Posting agent Lambda<br/>read-only tools + propose_bill]
+  X -->|v0.1: same Lambda validates| A[Posting agent Lambda<br/>read-only tools + propose_bill]
   A --> G{Approval gate<br/>waitForTaskToken}
   G -->|approved| E[Executor Lambda<br/>idempotent write]
   E --> QBO[QuickBooks Online sandbox]
-  X & V & A & G & E --> AUD[(DynamoDB<br/>hash-chained audit)]
-  X & V --> DB[(DynamoDB invoices)]
+  X & A & G & E --> AUD[(DynamoDB<br/>hash-chained audit)]
+  X --> DB[(DynamoDB invoices)]
   SF --> CW[CloudWatch dashboard<br/>cost per invoice, cache hits]
 ```
 
@@ -27,8 +26,8 @@ flowchart LR
 | `evals/`, `data/` | Eval set with CFDI XML ground truth, baseline, metrics | M1 |
 | `src/invoiceflow/extraction/` | Deterministic CFDI XML parser (MX), Claude structured extraction for MX and US PDFs, fallback | M1-M2 |
 | `src/invoiceflow/validation/` | Pydantic schema + business rules (totals, RFC/EIN, dates) | M2 |
-| `infra/modules/`, `infra/envs/dev/` | S3, EventBridge, Step Functions, Lambda, DynamoDB, IAM, OIDC | M3 |
-| `src/invoiceflow/handlers/` | Lambda entry points | M3 |
+| `infra/envs/dev/` | S3, EventBridge, Step Functions, Lambda, DynamoDB, IAM (one stack, ADR-0009) | M3 |
+| `src/invoiceflow/handlers/` | Lambda entry points (`extract`: claim, extract, validate, store) | M3 |
 | guardrails (in extraction/validation) | PII redaction, prompt-injection defenses + test set | M4 |
 | `src/invoiceflow/agent/` | Posting agent: tool loop, read-only QuickBooks tools, propose_bill | M5 |
 | `src/invoiceflow/approvals/` | Approval gate (task tokens, signed links) and executor | M6 |
@@ -41,7 +40,7 @@ flowchart LR
 | M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Done (Bedrock working via bedrock-runtime, ADR-0006) |
 | M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
 | M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Done 2026-12-07: Haiku 5.5 + Sonnet fallback (ADR-0008) |
-| M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | |
+| M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | Done 2026-12-08: deployed, end-to-end run passed |
 | M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | |
 | M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |
 | M7 Ship pack | 2027-01-17 | **v1.0.0**: README, ADRs, video | |
@@ -54,3 +53,5 @@ Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough
 - The agent never holds write credentials. It proposes; the executor writes after approval.
 - Every write carries an idempotency key; approving twice creates one bill.
 - Every LLM call reports cost from `usage`.
+- No secrets in the cloud: Lambda calls Bedrock with its IAM role.
+- Claim before work: a duplicate upload never pays for Claude twice.
