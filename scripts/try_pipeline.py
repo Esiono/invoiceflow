@@ -1,7 +1,7 @@
 """Try the deployed pipeline end to end with three uploads, then show what happened.
 
 1. A Mexican CFDI XML   -> parsed without Claude ($0)
-2. A US invoice PDF     -> extracted by Claude on Bedrock (Haiku, Sonnet only if needed)
+2. A US invoice PDF     -> extracted by Claude (Haiku 5.5, Sonnet 5.5 only if needed)
 3. The same PDF again   -> recognized as a duplicate: Claude is not called or paid twice
 
 Usage (after scripts/deploy_dev.sh): uv run python scripts/try_pipeline.py
