@@ -1,6 +1,7 @@
 # ADR-0009: M3 pipeline design: Bedrock via the Lambda role, one extract step, claim-then-process
 
-Status: Accepted (2026-12-07).
+Status: Accepted (2026-12-07). Decision 1 changed by ADR-0010: AWS blocks Claude 5.x on Bedrock
+for this account, so the Lambda uses the Claude API (key from SSM) until it is enabled.
 
 ## Context
 M3 deploys the extraction from M2 on AWS so that uploading an invoice runs it automatically. The
