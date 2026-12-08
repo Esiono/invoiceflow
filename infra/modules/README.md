@@ -1,4 +1,4 @@
-# Terraform modules (M3)
+# Terraform modules (later)
 
-Reusable modules for the pipeline: storage (S3 + DynamoDB), workflow (Step Functions),
-functions (Lambda + least-privilege IAM), observability (dashboard, alarms), github-oidc.
+Not used yet: with one environment, modules add indirection without reuse (ADR-0009). The dev
+stack lives in `infra/envs/dev/`, split by file. Modules come when a second environment exists.
