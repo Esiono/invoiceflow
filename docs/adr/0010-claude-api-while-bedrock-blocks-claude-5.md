@@ -45,9 +45,14 @@ Option 3, with Bedrock kept as a switch:
   - readable only by this role and admins;
   - spend capped by the Claude Console's limits and the AWS budget;
   - rotation is a one-line script (`scripts/store_api_key.sh`).
-- **To switch back to Bedrock:** request the quota increase (Service Quotas, Bedrock,
-  "Global cross-Region model inference tokens per minute" for Haiku 5.5 and Sonnet 5.5). When
-  it's approved, set `llm_provider = "bedrock"`.
+- **Quota requests (2026-12-07):** increases for the global Haiku 5.5 (L-F26CA8D1) and Sonnet
+  5.5 (L-31AB82D0) quotas. The API only accepts values above the 10M default, so we asked for
+  11M. **AWS declined the Haiku 5.5 request the same day**, citing "regional availability,
+  account history, and usage patterns": access "is subject to change automatically as time
+  passes". So this is an account-history gate for a new account, not something to fix now.
+- **To switch back to Bedrock:** when the quota becomes non-zero (check with
+  `aws service-quotas get-service-quota --service-code bedrock --quota-code L-F26CA8D1`), set
+  `llm_provider = "bedrock"`.
 - **Next step to remove the secret:** Claude API Workload Identity Federation (the Lambda's AWS
   identity exchanged for short-lived Claude API credentials), or Bedrock once AWS enables
   Claude 5.x.

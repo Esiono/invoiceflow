@@ -529,7 +529,9 @@ it never belongs in git.
   - recorded the decision in ADR-0010.
 - **Result:** the same models and the same eval numbers in production. A test checks the switch
   builds the right client. About 1 hour from the block to the fix.
-- **Follow-up:** requested the quota increase; Bedrock is one setting away once AWS approves it.
+- **Follow-up:** requested the quota increase (the API only accepts values above the 10M
+  default, so 11M). AWS declined it the same day, citing account history; access may open
+  "as time passes". The Claude API path made the decline a non-event for the project.
 - **Lesson:** an error message can hide the real cause ("not available" was a zero quota), so
   check every layer. And design for provider changes. Because every LLM call goes through one wrapper with a
   provider parameter, changing the cloud path touched one function and a few lines of Terraform.

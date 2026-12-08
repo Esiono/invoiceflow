@@ -505,8 +505,8 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > "After deploying, Bedrock refused Claude Haiku 5.5 for my account with 'not available', even
 > with the Marketplace agreements active, while Haiku 4.5 worked. The model's console page showed
 > the real cause: my account's quota for Haiku 5.5 was zero tokens per minute, against a default
-> of 10 million. Only AWS can raise that, and approvals for new accounts can take weeks or be
-> declined. I
+> of 10 million. I requested an increase, and AWS declined it the same day, citing account
+> history: it's a gate on new accounts. I
 > compared waiting, using Haiku 4.5 on Bedrock (not the model my eval chose, and about ten
 > times the price) and the Claude API. I chose the Claude API with the key in SSM, and kept
 > Bedrock as a one-line switch. Because every model call goes through one wrapper with a
