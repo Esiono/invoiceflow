@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|---|
 | M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Done (Bedrock working via bedrock-runtime, ADR-0006) |
 | M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
-| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Code done; paid eval runs in progress |
+| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Done 2026-12-07: Haiku 5.5 + Sonnet fallback (ADR-0008) |
 | M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | |
 | M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | |
 | M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |

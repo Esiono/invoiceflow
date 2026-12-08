@@ -20,6 +20,7 @@ class Extraction:
 class ExtractionFailed(Exception):
     """Every attempt failed. Carries the money already spent."""
 
-    def __init__(self, message: str, cost_usd: Decimal) -> None:
+    def __init__(self, message: str, cost_usd: Decimal, attempts: int = 1) -> None:
         super().__init__(message)
         self.cost_usd = cost_usd
+        self.attempts = attempts  # 2 means the fallback model was also tried

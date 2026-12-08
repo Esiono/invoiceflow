@@ -128,6 +128,14 @@ def test_all_attempts_unparseable_raises_with_cost(pdf: Path):
     with pytest.raises(ExtractionFailed) as exc:
         ClaudeExtractor(client, "anthropic", "haiku", fallback_tier="sonnet")(pdf)
     assert exc.value.cost_usd == Decimal("0.00735")
+    assert exc.value.attempts == 2
+
+
+def test_failure_without_fallback_reports_one_attempt(pdf: Path):
+    """Regression: the runner counted a failed single-model run as 'fallback used'."""
+    with pytest.raises(ExtractionFailed) as exc:
+        ClaudeExtractor(FakeClient(reply("nope")), "anthropic", "haiku")(pdf)
+    assert exc.value.attempts == 1
 
 
 def test_no_fallback_configured_means_single_attempt(pdf: Path):
@@ -151,3 +159,22 @@ def test_prompt_and_schema_cover_both_countries():
 
 def test_to_invoice_upper_cases_country():
     assert to_invoice(GOOD).country == "MX"
+
+
+def test_parse_error_names_the_field_not_the_value():
+    from pydantic import ValidationError
+
+    from invoiceflow.extraction.claude_extract import _parse_error
+
+    try:
+        to_invoice({**GOOD, "issue_date": "2026-13-45"})
+    except ValidationError as exc:
+        message = _parse_error(exc)
+    assert message.startswith("PARSE_ERROR: issue_date")
+    assert "2026-13-45" not in message  # values can hold personal data; keep them out of logs
+
+
+def test_default_is_haiku_with_sonnet_fallback():
+    from invoiceflow.extraction.claude_extract import DEFAULT_FALLBACK_TIER, DEFAULT_TIER
+
+    assert (DEFAULT_TIER, DEFAULT_FALLBACK_TIER) == ("haiku", "sonnet")

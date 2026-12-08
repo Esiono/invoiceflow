@@ -130,6 +130,22 @@ def build_messages(pdf_bytes: bytes) -> list[dict[str, Any]]:
     ]
 
 
+def _parse_error(exc: Exception) -> str:
+    """Short, loggable reason: which fields failed, not the values (they may hold personal data)."""
+    if isinstance(exc, ValidationError):
+        fields = ", ".join(
+            f"{'.'.join(str(p) for p in e['loc'])} ({e['type']})" for e in exc.errors()[:3]
+        )
+        return f"PARSE_ERROR: {fields}"
+    return f"PARSE_ERROR: {type(exc).__name__}"
+
+
+# Default chosen by the M2 eval (ADR-0008): Haiku 5.5 got 159 of 160 invoices fully right on its
+# own across the 4 datasets, at about 1/18 of Sonnet's cost; Sonnet is the fallback for the rest.
+DEFAULT_TIER = "haiku"
+DEFAULT_FALLBACK_TIER = "sonnet"
+
+
 @dataclass(frozen=True)
 class ClaudeExtractor:
     client: Any
@@ -163,7 +179,7 @@ class ClaudeExtractor:
         try:
             invoice = to_invoice(json.loads(r.text))
         except (json.JSONDecodeError, ValidationError, TypeError) as exc:
-            return None, False, [f"PARSE_ERROR: {type(exc).__name__}"], r.cost_usd, r.model
+            return None, False, [_parse_error(exc)], r.cost_usd, r.model
         issues = validate(invoice)
         return invoice, not has_critical(issues), [i.code for i in issues], r.cost_usd, r.model
 
@@ -183,4 +199,4 @@ class ClaudeExtractor:
         if best is not None:
             # Return the last parsed answer with its issues: downstream marks it for human review.
             return Extraction(best.invoice, spent, best.model, best.attempts, best.issues)
-        raise ExtractionFailed(f"all attempts failed: {problems}", spent)
+        raise ExtractionFailed(f"all attempts failed: {problems}", spent, attempts=len(tiers))

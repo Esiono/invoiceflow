@@ -151,7 +151,7 @@ Never claim you typed it all by hand.
 **Q: Did you write this code yourself?**
 > "I built it with Claude as a coding agent, the same way I'd expect to work on your team. I set
 > the requirements, made the architecture and model decisions, and reviewed every change. Nothing
-> merged without passing lint, 68 tests and CI, and model choices were made from eval numbers,
+> merged without passing lint, 71 tests and CI, and model choices were made from eval numbers,
 > not from the AI's opinion. I can walk you through any file and change it live."
 
 **Q: Why build with AI instead of by hand?**
@@ -523,8 +523,42 @@ deploys in M3.
 
 ---
 
-## K. Pending answers (fill in after M2)
-- [ ] Which model is the default, with scanned-PDF numbers
-- [ ] Haiku accuracy after the date fix
-- [ ] Fallback rate on the scanned sets
-- [ ] Mexico vs US accuracy, and whether the date rule holds on both
+## K. The model decision (memorize the numbers)
+
+**Q: Which model do you use, and why?**
+> "Haiku 5.5 by default, with Sonnet 5.5 as a one-time fallback. I ran each approach on 160
+> invoices: Mexican and US, clean and scanned. Haiku alone got 159 fully right; with the fallback,
+> 160. Sonnet alone also got 160, but at about 18 times the cost: roughly one cent per invoice vs
+> about a twentieth of a cent. So the cheap model does the work, and the expensive one only sees what
+> fails validation."
+
+**Q: What did Haiku get wrong?**
+> "One scanned US invoice where its reply didn't pass validation, so it produced no invoice. That's
+> exactly what the fallback catches. In the fallback run, Haiku got that invoice right on the
+> first try (model outputs vary between calls), so the fallback actually fired zero times."
+
+**Q: So you never saw the fallback work?**
+> "Not in this run, and I say so in the decision record. Its behavior is covered by unit tests with
+> a fake client: unparseable, cut-off and inconsistent answers all trigger it, and the cost of both
+> attempts is counted. In production I'd track the fallback rate; if it rises, Haiku is no longer
+> the right default."
+
+**Q: Everything scored 100%. Isn't your eval too easy?**
+> "Yes: it's saturated, which means it can't rank the models any further. That's useful in itself:
+> it shows the cheap model is enough for these layouts. The next step is harder cases (multi-page,
+> stamps over totals, credit notes, withholdings) and real invoices, which are what decide whether
+> the default holds."
+
+**Q: Did the date fix work?**
+> "Yes. Run 1: 2 wrong dates in 40 Mexican invoices. Run 2, after the fix and with US invoices
+> added: 0 date errors in 160, day-first for Mexico and month-first for the US."
+
+**Q: How much did all the evals cost?**
+> "About $2.19 in total: $0.43 for the first run and $1.75 for the full comparison. About 90% of it
+> was Sonnet. The decision saves about $9 per thousand invoices, forever."
+
+**Q: Did anything go wrong during the eval?**
+> "Two things. The API credit ran out mid-run and the table only said 'errors: 40', so I made the
+> runner print each error message and stop after five identical failures. Then the results showed
+> a fallback count on an approach with no fallback, which is impossible, so I found and fixed that
+> counting bug. Reading results critically is part of the eval."

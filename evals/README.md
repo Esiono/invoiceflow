@@ -36,4 +36,15 @@ uv run python evals/run_eval.py --dataset data/private  # your real invoices: pr
 
 The regex baseline was written for these exact layouts, so 100% on US text PDFs is its best
 case, not proof it generalizes: any new supplier layout needs new patterns. It reads no scans
-and attempts no line items. Paid Claude results: see `docs/interview/1_RECORD.md`, section 6.
+and attempts no line items.
+
+## Latest paid results (2026-12-07, Claude API, 40 docs per set)
+| All header fields correct | MX text | MX scanned | US text | US scanned | Cost/doc |
+|---|---|---|---|---|---|
+| baseline_regex | 100% | 0% | 100% | 0% | $0 |
+| claude_haiku55 | 100% | 100% | 100% | 97.5% | ~$0.00056 |
+| claude_sonnet55 | 100% | 100% | 100% | 100% | ~$0.00985 |
+| claude_haiku55_fallback_sonnet55 | 100% | 100% | 100% | 100% | ~$0.00055 |
+
+Line items: 100% for every Claude approach (regex: 0%). Default model chosen from these numbers:
+[ADR-0008](../docs/adr/0008-default-model-haiku-with-sonnet-fallback.md). Total spend: $1.75.

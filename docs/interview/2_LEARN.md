@@ -318,6 +318,14 @@ uv run python evals/run_eval.py --approach baseline_regex --approach claude_haik
   results are reported separately and count more.
 - **Look at the errors, not just the score:** the useful finding was *which* field failed and
   *why* (DD/MM vs MM/DD), which led to a targeted fix.
+- **Model output varies between calls.** The same invoice can be read correctly on one call and
+  fail on the next. That's why one failure in 160 is reported as a count, and why a fallback
+  exists.
+- **A saturated eval** is one where several approaches all score ~100%. It tells you the cheap
+  option is good enough for this data, but it can't rank the options further: you need harder
+  cases or real data for that.
+- **Sanity-check every number against what is possible.** "Fallbacks used: 1" on an approach with
+  no fallback model is impossible, so it's a bug in the report (Part 1, §7.7).
 - **Measure → change one thing → re-measure.** The date fix is verified by re-running the same
   eval.
 
@@ -397,7 +405,7 @@ oracle check + cost and latency = a choice you can defend with numbers.
 - **uv:** installs Python packages from a lockfile (`uv.lock`), so every machine gets the same
   versions.
 - **ruff:** finds code problems and enforces formatting.
-- **pytest:** 68 automated tests, run on every change.
+- **pytest:** 71 automated tests, run on every change.
 - **ADR (architecture decision record):** a short file per decision (context, options, choice,
   consequences), in `docs/adr/`.
 

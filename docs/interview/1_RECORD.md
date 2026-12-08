@@ -76,7 +76,7 @@ invoices and a hash-chained audit log. A CloudWatch dashboard shows cost per inv
 | Infrastructure as code | Terraform: budget alarms, state bucket (versioning, encryption, TLS-only, native locking) |
 | Security | No secrets in code/state, SSM SecureString, defusedxml, prompt-injection rule, MFA, least privilege (M3) |
 | Debugging and code review | Bedrock 403 traced layer by layer (§7.1); RFC-check bug found in a review (§7.5) |
-| Engineering hygiene | uv, ruff, pytest (68 tests), CI on every PR, 7 ADRs, pinned versions |
+| Engineering hygiene | uv, ruff, pytest (71 tests), CI on every PR, 8 ADRs, pinned versions |
 
 ---
 
@@ -86,7 +86,7 @@ invoices and a hash-chained audit log. A CloudWatch dashboard shows cost per inv
 |---|---|---|
 | M0 Foundations | Repo, uv, ruff, pytest, CI; AWS account, MFA, budget ($25 with alerts), Terraform state bucket; `complete()` + pricing; smoke test | Done |
 | M1 Eval set + baseline | `Invoice` schema, CFDI parser, synthetic generator (3 layouts + scanned copies), regex baseline, scoring, runner | Done |
-| M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)** | In progress: paid runs on the 4 datasets, then model choice |
+| M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
 | M3 AWS pipeline | Lambda, Step Functions, Bedrock, WIF → v0.1.0 | Target Dec 27 |
 | M4+M5 | PII redaction, injection tests, posting agent | Jan 5 |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
@@ -203,6 +203,13 @@ Root has MFA and 0 access keys. Workload Identity Federation is planned for Lamb
   buyers). Run 1 (§6.3) isn't directly comparable with later runs; it stays in the record as the
   run that found the date problem.
 
+**D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
+- **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
+  Details in §6.4.
+- **Rejected:**
+  - Sonnet only: 18× the cost for no measured gain;
+  - Haiku without fallback: 1 in 160 invoices produced nothing.
+
 **D17. The issuer's country decides the conventions, and the buyer can be from either country.**
 - A Mexican seller always issues a CFDI with RFCs. A US buyer appears with the generic foreign RFC
   `XEXX010101000`.
@@ -291,31 +298,55 @@ Findings:
 - The fallback run cost slightly less than Haiku alone ($0.00053 vs $0.00054) because the fallback
   never fired; the difference is normal variation in output tokens.
 
-### 6.3b M2 run 2 (partial): Claude API, Mexican clean PDFs, new set, 40 invoices, $0.45
-(After US scope: 11 header fields, Mexican set with US buyers. The first attempt failed partway
-because the Claude API credit ran out (§7.6); the fallback row is from the re-run.)
+### 6.3b M2 run 2: Claude API, all 4 datasets, 40 invoices each, total spend $1.75
+(After US scope: 11 header fields. The first attempt failed partway because the Claude API credit
+ran out (§7.6); only the missing parts were re-run.)
 
-| Approach | All headers | Line items | Cost/invoice | p50 latency |
-|---|---|---|---|---|
-| regex | 100% | 0% | $0 | 87 ms |
-| Haiku 5.5 | **100%** | 100% | $0.00058 | 2.8 s |
-| Sonnet 5.5 | 100% | 100% | $0.01051 | 3.3 s |
-| Haiku → Sonnet fallback (re-run after credit top-up, $0.02) | 100% | 100% | $0.00056 | 2.6 s |
+**All header fields correct:**
 
-Findings:
-- **The date fix is verified:** Haiku went from 2 date errors in 40 (run 1) to 0 in 40, including
-  English-labeled Mexican invoices. Measure → fix → re-measure.
-- Sonnet still costs 18× Haiku ($0.01051 vs $0.00058) for the same 100% on this set.
-- The fallback approach used 0 fallbacks: Haiku passed every rule on its own, so it cost the same
-  as Haiku alone.
-- Regex is 100% on this run's 40 invoices (98.3% on all 120). Its weaknesses show on scans, line
-  items and new layouts, not here.
+| Approach | MX clean | MX scanned | US clean | US scanned | Total |
+|---|---|---|---|---|---|
+| Regex | 100% | 0% | 100% | 0% | 80/160 |
+| Haiku 5.5 | 100% | 100% | 100% | 97.5% | **159/160** |
+| Sonnet 5.5 | 100% | 100% | 100% | 100% | 160/160 |
+| Haiku → Sonnet fallback | 100% | 100% | 100% | 100% | **160/160** |
 
-### 6.4 Pending
-- Finish run 2: all approaches on the other 3 datasets (scanned MX, US, scanned US).
-- Model choice (fill in from the data):
-  - if Haiku reaches ~100% on all four sets → **default Haiku 5.5, fallback Sonnet 5.5**;
-  - otherwise, state the accuracy vs cost trade-off with numbers, per country.
+**Cost per invoice and latency (p50):**
+
+| Approach | MX clean | MX scanned | US clean | US scanned | Typical latency |
+|---|---|---|---|---|---|
+| Haiku 5.5 | $0.00058 | $0.00055 | $0.00054 | $0.00056 | 2.6–3.0 s |
+| Sonnet 5.5 | $0.01051 | $0.00986 | $0.00972 | $0.00929 | 2.9–3.3 s |
+| Haiku → Sonnet | $0.00056 | $0.00054 | $0.00055 | $0.00054 | 2.6–3.1 s |
+
+- Line items: 100% for every Claude approach, except Haiku alone on its 1 failed invoice. Regex
+  doesn't attempt line items.
+- Spend per dataset: $0.45 (MX clean, plus $0.02 to re-run the fallback), $0.44, $0.43, $0.42.
+
+**Findings:**
+1. **Claude reads scans; regex can't.** Both scanned sets: regex 0%, every Claude approach 97.5–100%.
+2. **The date fix is verified on both sides of the border.** Haiku had 0 date errors in 160:
+   Mexican day-first (including English labels) and US month-first. Run 1 had 2 in 40.
+3. **Haiku's only failure was a parse error** on 1 scanned US invoice. Its reply didn't pass
+   Pydantic validation, so it produced no invoice (`PARSE_ERROR`). That's exactly the failure the
+   fallback is built for.
+4. **The fallback fired 0 times in 160.** In the fallback run, Haiku got that same invoice right
+   (model output varies between calls). So the fallback run cost the same as Haiku alone.
+5. **Sonnet: same accuracy, about 18× the cost** (avg ~$0.00985 vs ~$0.00056 per invoice).
+6. **The eval is saturated:** three approaches score ~100%, so this synthetic data can't rank them
+   further. Harder cases and real invoices are the next step.
+7. **Bugs this run exposed** (§7.7): the report counted Haiku-alone's failed invoice as "fallback
+   used: 1", and the parse error didn't say which field failed. Both fixed.
+
+### 6.4 Model decision (ADR-0008)
+**Default Haiku 5.5, fallback Sonnet 5.5.** Set in code as `DEFAULT_TIER` / `DEFAULT_FALLBACK_TIER`.
+- **Accuracy:** 160/160 with the fallback, matching Sonnet (160/160). Haiku alone: 159/160.
+- **Cost:** about 1/18 of Sonnet. About $0.56 per 1,000 invoices vs about $9.85.
+- **Risk covered:** when Haiku's answer is unusable or inconsistent, Sonnet gets one try.
+- **Limits:**
+  - the fallback's value is shown by design and unit tests, not by this run (0 fallbacks);
+  - 40 invoices per set gives counts, not precise rates;
+  - synthetic data is saturated. Real invoices decide whether the default holds.
 
 ### 6.5 Cost math to know by heart
 - Cost per call = input tokens × input price + output tokens × output price (per million tokens).
@@ -323,13 +354,17 @@ Findings:
 - Sonnet 5.5: $2 / $10 per MTok.
 - That's a 20× list-price ratio; we measured 18× per invoice.
 
-Measured cost per 1,000 invoices (run 1, Mexican clean PDFs):
+Measured cost per 1,000 invoices (run 2, average of the 4 datasets):
 
 | | Per 1,000 invoices |
 |---|---|
-| Haiku 5.5 | ~$0.54 |
-| Sonnet 5.5 | ~$9.72 |
-| Haiku with Sonnet fallback on X% of invoices | ≈ $0.54 + X% × $9.72 |
+| Haiku 5.5 | ~$0.56 |
+| Sonnet 5.5 | ~$9.85 |
+| Haiku with Sonnet fallback on X% of invoices | ≈ $0.56 + X% × $9.85 |
+| Same, at run 2's Haiku failure rate (1 in 160 ≈ 0.6%) | ≈ $0.62 |
+
+- Scanned invoices cost about the same as clean ones: each page is sent as an image either way.
+- Total eval spend so far: $2.19 (run 1 $0.43 + run 2 $1.75), about 90% of it on Sonnet.
 
 - Mexican invoices with XML cost $0: they never reach Claude.
 - Most of an invoice's cost is input: the PDF becomes text plus page images.
@@ -407,6 +442,20 @@ it never belongs in git.
   dead end. A wrong key, no credit or an expired login fails every call the same way, so stop
   early and say why.
 
+### 7.7 Two reporting bugs found by reading the results, not the code
+- **Situation:** the run 2 table showed "fallbacks used: 1" for Haiku alone, an approach with no
+  fallback model.
+- **Cause:** when every attempt fails, the runner marked the invoice "fallback used" for any
+  approach. The parse error said only "ValidationError", with no field.
+- **Action:**
+  - `ExtractionFailed` now carries the number of attempts, and the runner counts a fallback only
+    when there were 2;
+  - parse errors now name the fields that failed, never their values (values can hold personal
+    data);
+  - 3 regression tests.
+- **Lesson:** sanity-check every number in a results table against what is possible. A fallback
+  count on a no-fallback approach is impossible, so it's a bug.
+
 ---
 
 ## 8. Security and responsible AI
@@ -424,8 +473,10 @@ it never belongs in git.
 ---
 
 ## 9. Open items (keep in sync)
-- [ ] Paid run on all 4 datasets (M2)
-- [ ] Choose the default model, fill M2.md, §6.4 here and the model answer in Part 3 (M2)
+- [x] Paid run on all 4 datasets (M2)
+- [x] Choose the default model (ADR-0008)
+- [ ] Merge PR #3 (M2)
+- [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)
 - [ ] Haiku 5.5 Bedrock agreement (before M3)
 - [ ] Budget action: deny Bedrock at 100%
 - [ ] Consider a date-plausibility rule (from §6.3)
