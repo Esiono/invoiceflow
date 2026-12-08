@@ -17,6 +17,7 @@ dependencies = [
 dev = [
     "botocore[crt]>=1.40,<2",
     "faker>=30,<40",
+    "moto[dynamodb,s3]>=5,<6",
     "pytest>=8,<9",
     "reportlab>=4,<5",
     "ruff>=0.6,<1",
