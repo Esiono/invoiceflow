@@ -26,8 +26,7 @@ fi
 
 bash "$REPO_ROOT/scripts/build_lambda.sh"
 # Shows the plan first. The first deploy creates 18 resources. Type yes to apply.
-terraform apply
-terraform output
+terraform apply  # prints the outputs (bucket, table, state machine, function) at the end
 
 cd "$REPO_ROOT"
 git add infra/envs/dev/.terraform.lock.hcl
