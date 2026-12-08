@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 from typing import Any
+from urllib.parse import unquote_plus
 
 from botocore.exceptions import ClientError
 
@@ -101,6 +102,13 @@ def _exists(s3: Any, bucket: str, key: str) -> bool:
         raise
 
 
+def _resolve_key(s3: Any, bucket: str, key: str) -> str:
+    """S3 event keys can arrive URL-encoded ("factura+1.pdf" for "factura 1.pdf")."""
+    if _exists(s3, bucket, key) or unquote_plus(key) == key:
+        return key
+    return unquote_plus(key)
+
+
 def _finish(table: Any, iid: str, fields: dict[str, Any]) -> None:
     fields = {**fields, "updated_at": _now().isoformat()}
     names = {f"#{k}": k for k in fields}
@@ -130,37 +138,47 @@ def _result_fields(extraction: Extraction) -> dict[str, Any]:
     }
 
 
+def _extract(deps: Deps, bucket: str, key: str, etag: str, suffix: str) -> dict[str, Any]:
+    """Read the file and extract it. Model and XML problems become needs_review, not errors."""
+    if suffix == ".pdf" and _exists(deps.s3, bucket, key[: -len(suffix)] + ".xml"):
+        # The CFDI XML is the legal record: it is read exactly and for free, so skip the PDF.
+        return {"status": "skipped", "reason": "xml_in_inbox"}
+    # IfMatch: read exactly the version we claimed, even if the file was replaced since.
+    data = deps.s3.get_object(Bucket=bucket, Key=key, IfMatch=etag)["Body"].read()
+    try:
+        if suffix == ".xml":
+            return _result_fields(Extraction(parse_cfdi_bytes(data), model="cfdi-xml"))
+        return _result_fields(deps.extractor().extract(data))
+    except CfdiParseError:
+        return {"status": "needs_review", "reason": "invalid_xml"}
+    except ExtractionFailed as exc:
+        return {
+            "status": "needs_review",
+            "reason": "extraction_failed",
+            "cost_usd": str(exc.cost_usd),
+            "attempts": exc.attempts,
+        }
+
+
 def process(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     bucket, key, etag = event["bucket"], event["key"], event["etag"].strip('"')
     suffix = PurePosixPath(key).suffix.lower()
     if suffix not in SUPPORTED:
         return {"status": "skipped", "reason": "unsupported_type"}
 
+    key = _resolve_key(deps.s3, bucket, key)
     iid = invoice_id(key, etag)
     existing = _claim(deps.table, iid, key, etag)
     if existing is not None:
         return {"invoice_id": iid, "status": existing["status"], "duplicate": True}
 
-    if suffix == ".pdf" and _exists(deps.s3, bucket, key[: -len(suffix)] + ".xml"):
-        # The CFDI XML is the legal record: it is read exactly and for free, so skip the PDF.
-        fields: dict[str, Any] = {"status": "skipped", "reason": "xml_in_inbox"}
-    else:
-        # IfMatch: read exactly the version we claimed, even if the file was replaced since.
-        data = deps.s3.get_object(Bucket=bucket, Key=key, IfMatch=etag)["Body"].read()
-        try:
-            if suffix == ".xml":
-                fields = _result_fields(Extraction(parse_cfdi_bytes(data), model="cfdi-xml"))
-            else:
-                fields = _result_fields(deps.extractor().extract(data))
-        except CfdiParseError:
-            fields = {"status": "needs_review", "reason": "invalid_xml"}
-        except ExtractionFailed as exc:
-            fields = {
-                "status": "needs_review",
-                "reason": "extraction_failed",
-                "cost_usd": str(exc.cost_usd),
-                "attempts": exc.attempts,
-            }
+    try:
+        fields = _extract(deps, bucket, key, etag, suffix)
+    except Exception as exc:
+        # Infrastructure error (S3, DynamoDB, Bedrock after SDK retries): release the claim as
+        # "failed" so a retry can claim it again, then let the workflow see the error.
+        _finish(deps.table, iid, {"status": "failed", "reason": type(exc).__name__})
+        raise
     _finish(deps.table, iid, fields)
 
     summary = {
