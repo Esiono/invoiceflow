@@ -74,6 +74,7 @@ def parse_cfdi_root(root: Element) -> Invoice:
     )
 
     return Invoice(
+        country="MX",  # a CFDI is always issued by a Mexican taxpayer
         uuid=timbre.get("UUID").upper() if timbre is not None and timbre.get("UUID") else None,
         issuer_tax_id=_required(emisor, "Rfc", "Emisor"),
         issuer_name=emisor.get("Nombre", "") if emisor is not None else "",

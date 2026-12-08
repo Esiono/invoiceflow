@@ -1,8 +1,10 @@
 """Run one extraction approach over a dataset of XML+PDF pairs and score it.
 
-A dataset is any folder of `<id>.xml` + `<id>.pdf` pairs: the XML is the ground truth,
-the PDF is the input. Synthetic data and your private CFDIs use the same runner.
-New approaches (Claude in M2) register here and get compared on the same numbers.
+A dataset is a folder of `<id>.pdf` inputs, each with a ground-truth file:
+- `<id>.xml`: a Mexican CFDI, parsed by the production parser;
+- `<id>.json`: an `Invoice` saved as JSON (US invoices, which have no legal XML).
+Synthetic data and your private invoices use the same runner.
+Every approach returns an `Extraction` (invoice + cost), so all are compared on the same numbers.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import json
 import statistics
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -18,62 +21,155 @@ from pathlib import Path
 from invoiceflow.evaluation.metrics import DocScore, Report, aggregate, score_document
 from invoiceflow.extraction.baseline import extract_from_pdf
 from invoiceflow.extraction.cfdi_xml import parse_cfdi_file
+from invoiceflow.extraction.result import Extraction, ExtractionFailed
 from invoiceflow.extraction.schema import Invoice
 
-
-@dataclass(frozen=True)
-class Extraction:
-    invoice: Invoice
-    cost_usd: Decimal = Decimal(0)
-
-
-# An approach reads the PDF (and may read nothing else) and returns an Extraction.
+# An approach reads the PDF and returns an Extraction.
 Approach = Callable[[Path], Extraction]
 
 
 def _baseline(pdf: Path) -> Extraction:
-    return Extraction(extract_from_pdf(pdf))
+    return Extraction(extract_from_pdf(pdf), model="regex")
 
 
-def _xml_oracle(pdf: Path) -> Extraction:
-    """Reads the XML instead of the PDF. Must score 100%; proves the harness is correct."""
-    return Extraction(parse_cfdi_file(pdf.with_suffix(".xml")))
+TRUTH_SUFFIXES = (".xml", ".json")
 
 
-APPROACHES: dict[str, Approach] = {
-    "baseline_regex": _baseline,
-    "xml_oracle": _xml_oracle,
+def truth_path(pdf: Path) -> Path | None:
+    """The ground-truth file next to a PDF, or None."""
+    for suffix in TRUTH_SUFFIXES:
+        candidate = pdf.with_suffix(suffix)
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def load_truth(path: Path) -> Invoice:
+    """XML -> CFDI parser; JSON -> Invoice validated by Pydantic."""
+    if path.suffix == ".xml":
+        return parse_cfdi_file(path)
+    return Invoice.model_validate_json(path.read_bytes())
+
+
+def _oracle(pdf: Path) -> Extraction:
+    """Reads the ground truth instead of the PDF. Must score 100%; proves the harness is correct."""
+    path = truth_path(pdf)
+    if path is None:
+        raise FileNotFoundError(f"no ground truth for {pdf.name}")
+    return Extraction(load_truth(path), model="truth")
+
+
+@dataclass(frozen=True)
+class ClaudeSpec:
+    tier: str
+    fallback_tier: str | None = None
+    effort: str | None = None
+
+
+# Claude approaches: name -> which model(s). Built lazily so offline runs need no credentials.
+CLAUDE_APPROACHES: dict[str, ClaudeSpec] = {
+    "claude_haiku45": ClaudeSpec("haiku-4-5"),
+    "claude_haiku55": ClaudeSpec("haiku"),
+    "claude_sonnet55": ClaudeSpec("sonnet"),
+    "claude_haiku55_fallback_sonnet55": ClaudeSpec("haiku", fallback_tier="sonnet"),
 }
+OFFLINE_APPROACHES: dict[str, Approach] = {
+    "baseline_regex": _baseline,
+    "oracle": _oracle,
+}
+ALL_APPROACHES = sorted([*OFFLINE_APPROACHES, *CLAUDE_APPROACHES])
 
 
-def dataset_pairs(dataset: Path) -> list[tuple[str, Path, Path]]:
+def build_approach(name: str, provider: str = "anthropic") -> Approach:
+    if name in OFFLINE_APPROACHES:
+        return OFFLINE_APPROACHES[name]
+    spec = CLAUDE_APPROACHES[name]
+    from invoiceflow import config  # imported here: needs AWS/SSM only for Claude runs
+    from invoiceflow.extraction.claude_extract import ClaudeExtractor
+    from invoiceflow.llm.client import make_client
+
+    if provider == "bedrock":
+        client = make_client("bedrock", aws_region=config.aws_region())
+    else:
+        client = make_client("anthropic", api_key=config.anthropic_api_key())
+    return ClaudeExtractor(client, provider, spec.tier, spec.fallback_tier, spec.effort)  # type: ignore[arg-type]
+
+
+def dataset_pairs(dataset: Path, limit: int | None = None) -> list[tuple[str, Path, Path]]:
+    """(doc_id, truth file, pdf) for every PDF that has a ground-truth file."""
     pairs = []
-    for xml in sorted(dataset.glob("*.xml")):
-        pdf = xml.with_suffix(".pdf")
-        if pdf.exists():
-            pairs.append((xml.stem, xml, pdf))
-    return pairs
+    for pdf in sorted(dataset.glob("*.pdf")):
+        truth = truth_path(pdf)
+        if truth is not None:
+            pairs.append((pdf.stem, truth, pdf))
+    return pairs[:limit] if limit else pairs
 
 
-def run(approach_name: str, dataset: Path) -> Report:
-    approach = APPROACHES[approach_name]
-    scores: list[DocScore] = []
-    latencies: list[int] = []
-    cost = Decimal(0)
-    for doc_id, xml, pdf in dataset_pairs(dataset):
-        expected = parse_cfdi_file(xml)
-        started = time.perf_counter()
-        try:
-            result = approach(pdf)
-        except Exception as exc:  # one bad document must not stop the whole eval
-            scores.append(score_document(doc_id, expected, None, f"{type(exc).__name__}: {exc}"))
-            continue
-        latencies.append(int((time.perf_counter() - started) * 1000))
-        cost += result.cost_usd
-        scores.append(score_document(doc_id, expected, result.invoice))
-    report = aggregate(approach_name, dataset.name, scores)
-    report.cost_usd_total = cost
+@dataclass
+class _DocResult:
+    score: DocScore
+    cost: Decimal
+    latency_ms: int | None
+    fallback: bool
+
+
+def _run_one(approach: Approach, doc_id: str, truth: Path, pdf: Path) -> _DocResult:
+    expected = load_truth(truth)
+    started = time.perf_counter()
+    try:
+        result = approach(pdf)
+    except ExtractionFailed as exc:
+        return _DocResult(
+            score_document(doc_id, expected, None, str(exc)),
+            exc.cost_usd,
+            None,
+            exc.attempts > 1,  # only approaches with a fallback model can have used it
+        )
+    except Exception as exc:  # one bad document must not stop the whole eval
+        msg = f"{type(exc).__name__}: {exc}"
+        return _DocResult(score_document(doc_id, expected, None, msg), Decimal(0), None, False)
+    latency = int((time.perf_counter() - started) * 1000)
+    score = score_document(doc_id, expected, result.invoice)
+    return _DocResult(score, result.cost_usd, latency, result.attempts > 1)
+
+
+# Stop an approach when this many documents in a row fail with the same error. A wrong key,
+# no credit left or an expired login fails every document the same way: continuing only
+# hides the cause under a table of zeros.
+STOP_AFTER_SAME_ERROR = 5
+
+
+def run(
+    approach_name: str,
+    dataset: Path,
+    *,
+    approach: Approach | None = None,
+    workers: int = 1,
+    limit: int | None = None,
+) -> Report:
+    approach = approach or build_approach(approach_name)
+    pairs = dataset_pairs(dataset, limit)
+    pool = ThreadPoolExecutor(max_workers=max(1, workers))
+    futures = [pool.submit(_run_one, approach, *p) for p in pairs]
+    last_error, streak, stopped = None, 0, False
+    for future in as_completed(futures):
+        error = future.result().score.error
+        streak = streak + 1 if error and error == last_error else int(bool(error))
+        last_error = error
+        if streak >= STOP_AFTER_SAME_ERROR:
+            stopped = True
+            break
+    # On a stop, documents not started yet are cancelled; ones already running finish.
+    pool.shutdown(wait=True, cancel_futures=stopped)
+    results = [f.result() for f in futures if not f.cancelled()]
+    results.sort(key=lambda r: r.score.doc_id)
+
+    report = aggregate(approach_name, dataset.name, [r.score for r in results])
+    report.stopped_early = stopped
+    report.cost_usd_total = sum((r.cost for r in results), Decimal(0))
+    latencies = [r.latency_ms for r in results if r.latency_ms is not None]
     report.latency_ms_p50 = int(statistics.median(latencies)) if latencies else 0
+    report.fallbacks = sum(r.fallback for r in results)
     return report
 
 
@@ -101,6 +197,7 @@ def report_to_markdown(reports: list[Report]) -> str:
         "| line items | " + " | ".join(f"{r.line_item_score:.1%}" for r in reports) + " |",
         "| cost per doc (USD) | " + " | ".join(f"{r.cost_usd_per_doc:.5f}" for r in reports) + " |",
         "| latency p50 (ms) | " + " | ".join(str(r.latency_ms_p50) for r in reports) + " |",
+        "| fallbacks used | " + " | ".join(str(r.fallbacks) for r in reports) + " |",
         "| errors | " + " | ".join(str(r.errors) for r in reports) + " |",
     ]
     return "\n".join([head, sep, *rows])
