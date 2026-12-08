@@ -184,7 +184,12 @@ class ClaudeExtractor:
         return invoice, not has_critical(issues), [i.code for i in issues], r.cost_usd, r.model
 
     def __call__(self, pdf: Path) -> Extraction:
-        messages = build_messages(pdf.read_bytes())
+        """Eval runner entry point: a PDF on disk."""
+        return self.extract(pdf.read_bytes())
+
+    def extract(self, pdf_bytes: bytes) -> Extraction:
+        """Production entry point: PDF bytes (the Lambda reads them from S3)."""
+        messages = build_messages(pdf_bytes)
         tiers = [self.tier] + ([self.fallback_tier] if self.fallback_tier else [])
         spent = Decimal(0)
         best: Extraction | None = None
