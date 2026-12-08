@@ -151,7 +151,7 @@ Never claim you typed it all by hand.
 **Q: Did you write this code yourself?**
 > "I built it with Claude as a coding agent, the same way I'd expect to work on your team. I set
 > the requirements, made the architecture and model decisions, and reviewed every change. Nothing
-> merged without passing lint, 71 tests and CI, and model choices were made from eval numbers,
+> merged without passing lint, 83 tests and CI, and model choices were made from eval numbers,
 > not from the AI's opinion. I can walk you through any file and change it live."
 
 **Q: Why build with AI instead of by hand?**
@@ -461,6 +461,78 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 **Q: How would you know it's working in production?**
 > "A dashboard of cost per invoice, fallback rate, validation-issue rate and approval-rejection
 > rate. A rising fallback or rejection rate means the model or the inputs changed."
+
+---
+
+## G2. The deployed pipeline (M3)
+
+**Q: Walk me through what happens when an invoice is uploaded.**
+> "S3 emits an 'Object Created' event. An EventBridge rule matches the inbox prefix and starts a
+> Step Functions workflow with just the bucket, key and ETag. The extract Lambda claims the
+> invoice in DynamoDB with a conditional write, then parses the XML, or sends the PDF to Claude
+> on Bedrock. It validates, stores the result with its cost and status, and the workflow routes
+> to Extracted or NeedsReview."
+
+**Q: How do you avoid processing the same invoice twice?**
+> "The invoice ID is a hash of the S3 key and the ETag, which is the content fingerprint. Before
+> doing any work, the Lambda writes 'processing' with a DynamoDB condition: only if that ID doesn't
+> exist, or failed before. A duplicate event or re-upload loses that write and stops before
+> calling Claude. I test it against emulated DynamoDB: the second run makes zero model calls."
+
+**Q: Why claim first instead of checking at the end?**
+> "A check at the end would store the result once but still pay for the model twice. Claiming
+> first makes the expensive step happen once."
+
+**Q: What if the Lambda crashes after claiming?**
+> "If our code raises, for example Bedrock is unreachable after the SDK's retries, it marks the
+> invoice 'failed' before re-raising, so it can be claimed again. If the Lambda is killed by a
+> timeout, the claim stays 'processing'. After 15 minutes it counts as stale and a new run may
+> take it over."
+
+**Q: What does Step Functions retry?**
+> "Only Lambda service errors, where our function never ran, so a retry can't double-charge. The
+> Claude call already has SDK retries with backoff. And a model that can't read an invoice isn't
+> retried at all: it goes to human review."
+
+**Q: Where are the credentials?**
+> "There are none to manage. The Lambda's IAM role is allowed to call exactly two Claude models,
+> only through their global inference profiles. Locally I use `aws login`, which gives temporary
+> credentials."
+
+**Q: Why does the Bedrock permission have three parts?**
+> "With global cross-Region inference, AWS picks the Region at run time. So the role needs the
+> profile in my Region, the model in my Region through that profile, and the model with an
+> 'unspecified' Region through that profile. Each grant is tied to the specific profile, so the
+> role can't call the model any other way."
+
+**Q: Why Step Functions for a single Lambda?**
+> "Retries, failure handling and routing are visible configuration instead of code, and every run
+> has a history in the console. The next steps, a posting agent and a human approval that can
+> wait days, become new states after Extract. Standard workflows can wait up to a year."
+
+**Q: How did you test infrastructure code without deploying?**
+> "Three ways:
+> - the handler runs against emulated S3 and DynamoDB (moto), so the real conditional-write
+>   rules are exercised;
+> - CI runs `terraform validate` on every pull request;
+> - a test checks that the models Terraform allows are exactly the ones the code calls, so a
+>   model change can't silently break production permissions.
+> I also import-tested the Lambda package in an isolated Python 3.12 before the first deploy."
+
+**Q: Why is the package arm64, and why did it shrink?**
+> "Graviton is about 20% cheaper per second. The package was 44 MB because the regex baseline's
+> PDF library came along; the Lambda never parses PDFs itself, Claude does. Moving that library
+> to an eval-only dependency group took it to 23 MB."
+
+**Q: What does an invoice cost end to end in the cloud?**
+> "About $0.00055 for the model and about $0.00015 for infrastructure, mostly Step Functions
+> transitions. Roughly $0.70 per thousand invoices, and the infrastructure part is inside the free
+> tier at low volume."
+
+**Q: What would you add before calling it production?**
+> "Alarms on failed and needs_review rates; a dead-letter path for failed runs; deploys from CI
+> with GitHub OIDC instead of my laptop; customer-managed encryption keys; and the review screen.
+> The order would depend on volume and risk."
 
 ---
 

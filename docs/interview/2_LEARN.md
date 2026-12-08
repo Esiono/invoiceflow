@@ -389,11 +389,76 @@ oracle check + cost and latency = a choice you can defend with numbers.
 - **State** is Terraform's record of what exists. It's kept in S3 with locking, so two runs can't
   change it at the same time.
 
-**Coming in M3:**
-- **Lambda:** runs a Python function on demand.
-- **Step Functions:** chains steps with retries and waits.
-- **EventBridge:** routes events, e.g. "file uploaded".
-- **DynamoDB:** a key-value database.
+**Used by the pipeline (M3):** Lambda, Step Functions, EventBridge, DynamoDB. See L8b.
+---
+
+## L8b. The pipeline on AWS (M3), from zero
+
+**The goal.** Upload an invoice, and its data appears in a database a few seconds later, with
+nobody running a server.
+
+**The five AWS pieces, in the order an invoice meets them:**
+
+| Piece | What it is | Its job here |
+|---|---|---|
+| **S3** | File storage ("buckets" of "objects") | The inbox: invoices are uploaded under `inbox/` |
+| **EventBridge** | Routes events (messages saying "something happened") to targets, using rules | Rule: "a file was created under `inbox/` in this bucket" → start the workflow |
+| **Step Functions** | Runs a workflow: a list of named steps (states) with retries, branches and waits | Calls the Lambda, retries if Lambda itself failed, routes by result |
+| **Lambda** | Runs a Python function on demand; you pay per millisecond | Reads the file, extracts it (XML parser or Claude), validates, saves |
+| **DynamoDB** | Key-value database: one item per key, no servers, pay per request | One item per invoice: status, data, cost, model |
+
+**IAM roles: who may do what.**
+- Each piece runs as a *role*, an AWS identity with a policy that lists the allowed actions on
+  the allowed resources.
+- Our three roles allow only what each piece needs:
+  - EventBridge may start *this* workflow;
+  - Step Functions may invoke *this* Lambda;
+  - the Lambda may read `inbox/`, write *this* table, and call *two* Claude models.
+- That's **least privilege**: if one piece is compromised, it can't do anything else.
+- The Lambda calls Bedrock with its role, so **there is no API key anywhere in the cloud**.
+
+**The Bedrock permission needs three parts per model** (global inference profiles):
+1. Permission to use the global profile `global.anthropic.claude-haiku-5-5` in us-east-2.
+2. Permission to use the model in us-east-2, only through that profile.
+3. Permission to use the model in "unspecified" Region, only through that profile. AWS decides
+   at run time which Region serves the request.
+
+**Idempotency: never pay twice for the same file.**
+- *Idempotent* means doing something twice has the same effect as doing it once.
+- S3 events can be delivered more than once, and people re-upload files.
+- **ETag:** a fingerprint S3 computes from a file's content. Same content → same ETag.
+- **invoice_id** = a hash of `key + ETag`: same file at the same name → same ID.
+- **Conditional write:** DynamoDB writes the item *only if* a condition holds (here: "this ID
+  doesn't exist yet, or it failed earlier"). If two runs race, exactly one wins.
+- So the Lambda **claims first** (writes `processing` with that condition), and **works second**.
+  A duplicate run loses the claim and stops before calling Claude.
+
+**Statuses an invoice can end in:**
+
+| Status | Meaning |
+|---|---|
+| `extracted` | Passed every critical rule |
+| `needs_review` | A human must check it: totals don't add up, the model couldn't produce an invoice, or the XML is invalid |
+| `skipped` | Nothing to do: not a PDF/XML, or a PDF whose XML is also there (the XML wins) |
+| `failed` | An AWS error after retries; it can be processed again |
+
+**Retries: which errors are safe to repeat?**
+- If Lambda itself failed to start (service error), nothing happened yet, so retrying is safe.
+- If our code failed after calling Claude, retrying could pay again. The SDK already retried the
+  Claude call up to 4 times, so the workflow doesn't retry. It marks the invoice `failed` instead.
+- A model that can't read the invoice isn't an error to retry: it goes to `needs_review`.
+
+**Packaging the Lambda.**
+- Lambda runs Linux on arm64 (Graviton) chips, about 20% cheaper per second than x86.
+- The build script installs the exact versions from `uv.lock`, as arm64 Linux files, whatever
+  computer builds them.
+- Only runtime libraries go in. The PDF reader, used only by the eval, stays out: 44 → 23 MB.
+
+**What it costs per invoice:**
+- the model: about $0.00055;
+- infrastructure: about $0.00015, mostly Step Functions at $0.025 per 1,000 steps, about 5 per
+  invoice;
+- the free tier covers 4,000 Step Functions steps a month.
 
 ---
 
@@ -405,7 +470,7 @@ oracle check + cost and latency = a choice you can defend with numbers.
 - **uv:** installs Python packages from a lockfile (`uv.lock`), so every machine gets the same
   versions.
 - **ruff:** finds code problems and enforces formatting.
-- **pytest:** 71 automated tests, run on every change.
+- **pytest:** 83 automated tests, run on every change.
 - **ADR (architecture decision record):** a short file per decision (context, options, choice,
   consequences), in `docs/adr/`.
 
@@ -452,3 +517,11 @@ oracle check + cost and latency = a choice you can defend with numbers.
 | Tenant | One customer company in a shared system; its data is kept separate |
 | Dead-letter queue | Where failed jobs go after their retries, for a human to inspect |
 | SAT CFDI verification | SAT's service that confirms a UUID exists and is not cancelled |
+| EventBridge rule | A filter on events plus a target to send matching events to |
+| State machine | A Step Functions workflow: states (steps) and transitions |
+| ETag | S3's fingerprint of a file's content |
+| Conditional write | A database write that happens only if a stated condition is true |
+| Idempotency key | The ID that makes a repeated action recognizable (here: key + ETag) |
+| Least privilege | Each identity gets only the permissions its job needs |
+| Graviton / arm64 | AWS's ARM processors; Lambda on arm64 costs less per second |
+| moto | A Python library that emulates AWS services in tests, with no account or cost |

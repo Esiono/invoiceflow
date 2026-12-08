@@ -57,10 +57,21 @@ I chose models with an eval set I built, measuring accuracy, cost per invoice an
 7. **Every LLM call** goes through one function, `llm.client.complete()`. It picks the model ID,
    checks `stop_reason`, and computes the cost from `usage`.
 
-### Planned (M3–M7)
-S3 inbox → EventBridge → Step Functions → Lambdas (extract → validate → posting agent →
-approval gate with a task token → idempotent executor) → QuickBooks sandbox. DynamoDB stores the
-invoices and a hash-chained audit log. A CloudWatch dashboard shows cost per invoice.
+### Deployed on AWS (M3, v0.1)
+1. **Upload:** a file goes to `s3://invoiceflow-dev-inbox-<account>/inbox/`.
+2. **Start:** S3 sends "Object Created" to EventBridge. A rule starts the Step Functions workflow
+   with `{bucket, key, etag}`.
+3. **Claim:** the extract Lambda computes `invoice_id = sha256(key#etag)` and *claims* it with a
+   DynamoDB conditional write. A duplicate finds the claim and stops, so it isn't paid twice.
+4. **Extract:** XML → the parser ($0); PDF → Claude on Bedrock (Haiku, Sonnet fallback), through
+   the Lambda's IAM role with no API key. A PDF whose XML is also in the inbox is skipped.
+5. **Validate and store:** the rules run, and the status (`extracted` / `needs_review` /
+   `skipped`), the invoice JSON, issues, cost and model go to DynamoDB.
+6. **Route:** the workflow ends in Extracted or NeedsReview (the M6 approval gate goes there).
+
+### Planned (M4–M7)
+Posting agent → approval gate with a task token → idempotent executor → QuickBooks sandbox.
+A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 
 ---
 
@@ -73,10 +84,11 @@ invoices and a hash-chained audit log. A CloudWatch dashboard shows cost per inv
 | Prompt engineering backed by data | Date rule added after a measured failure, then generalized by country (§6.3, D16) |
 | Domain modeling | US vs Mexico tax IDs, date order, currency symbol, sales tax vs IVA, cross-border buyers (ADR-0007) |
 | AWS + Bedrock | Bedrock via SigV4/IAM, inference profiles, quotas, Marketplace agreements, SCPs, Organizations |
-| Infrastructure as code | Terraform: budget alarms, state bucket (versioning, encryption, TLS-only, native locking) |
-| Security | No secrets in code/state, SSM SecureString, defusedxml, prompt-injection rule, MFA, least privilege (M3) |
+| Infrastructure as code | Terraform: budget alarms, state bucket; dev stack with S3, EventBridge, Step Functions, Lambda, DynamoDB, IAM |
+| Serverless and reliability | Event-driven pipeline, claim-then-process idempotency, retry only what is safe to retry (ADR-0009) |
+| Security | No secrets in the cloud (IAM role → Bedrock), least-privilege roles, TLS-only encrypted bucket, no personal data in logs, defusedxml, prompt-injection rule, MFA |
 | Debugging and code review | Bedrock 403 traced layer by layer (§7.1); RFC-check bug found in a review (§7.5) |
-| Engineering hygiene | uv, ruff, pytest (71 tests), CI on every PR, 8 ADRs, pinned versions |
+| Engineering hygiene | uv, ruff, pytest (83 tests, incl. emulated AWS with moto), CI validates Terraform, 9 ADRs, pinned versions |
 
 ---
 
@@ -87,7 +99,7 @@ invoices and a hash-chained audit log. A CloudWatch dashboard shows cost per inv
 | M0 Foundations | Repo, uv, ruff, pytest, CI; AWS account, MFA, budget ($25 with alerts), Terraform state bucket; `complete()` + pricing; smoke test | Done |
 | M1 Eval set + baseline | `Invoice` schema, CFDI parser, synthetic generator (3 layouts + scanned copies), regex baseline, scoring, runner | Done |
 | M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
-| M3 AWS pipeline | Lambda, Step Functions, Bedrock, WIF → v0.1.0 | Target Dec 27 |
+| M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; Bedrock via IAM role; claim-then-process (ADR-0009) | Code done (PR #4); deploy + try pending |
 | M4+M5 | PII redaction, injection tests, posting agent | Jan 5 |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
 | M7 | v1.0.0: README, video, interview pack | Jan 17 |
@@ -203,13 +215,6 @@ Root has MFA and 0 access keys. Workload Identity Federation is planned for Lamb
   buyers). Run 1 (§6.3) isn't directly comparable with later runs; it stays in the record as the
   run that found the date problem.
 
-**D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
-- **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
-  Details in §6.4.
-- **Rejected:**
-  - Sonnet only: 18× the cost for no measured gain;
-  - Haiku without fallback: 1 in 160 invoices produced nothing.
-
 **D17. The issuer's country decides the conventions, and the buyer can be from either country.**
 - A Mexican seller always issues a CFDI with RFCs. A US buyer appears with the generic foreign RFC
   `XEXX010101000`.
@@ -217,6 +222,38 @@ Root has MFA and 0 access keys. Workload Identity Federation is planned for Lamb
   ID printed.
 - So: the issuer ID is checked against the issuer's country, and the buyer ID is checked against
   "RFC or EIN".
+
+**D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
+- **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
+  Details in §6.4.
+- **Rejected:**
+  - Sonnet only: 18× the cost for no measured gain;
+  - Haiku without fallback: 1 in 160 invoices produced nothing.
+
+**D19. Bedrock through the Lambda's IAM role; no WIF in M3 (ADR-0009).**
+Inside AWS, the role is the identity: there's no key to store, rotate or leak. WIF is only needed
+for Claude API features Bedrock lacks (for example the Batch API), so it's deferred.
+
+**D20. Claim, then process (ADR-0009).**
+- `invoice_id = sha256(S3 key + ETag)`, and a conditional put marks it `processing` before any
+  work.
+- Duplicate events, re-uploads of the same file, and retries stop at the claim, so Claude is
+  never paid twice.
+- An infrastructure error marks it `failed`, so it can be claimed again. A claim stuck by a
+  timeout can be taken over after 15 minutes.
+- **Rejected:** a conditional write at the end, which would store duplicates once but still pay
+  for them twice.
+
+**D21. Retry only Lambda service errors; model problems go to review (ADR-0009).**
+The SDK already retries Bedrock throttling and 5xx errors, so blind workflow retries could
+double-pay. A model that can't produce a valid invoice needs a human, not another try.
+
+**D22. Lambda package: arm64, runtime dependencies only (ADR-0009).**
+- Graviton is about 20% cheaper per second.
+- pdfplumber moved to an eval-only group, because the Lambda never parses PDFs itself. The zip
+  went from 44 MB to 23 MB.
+- The package was import-tested in an isolated Python 3.12 before any deploy.
+
 
 ---
 
@@ -368,7 +405,10 @@ Measured cost per 1,000 invoices (run 2, average of the 4 datasets):
 
 - Mexican invoices with XML cost $0: they never reach Claude.
 - Most of an invoice's cost is input: the PDF becomes text plus page images.
-- Bedrock cost is an estimate from list prices until it's reconciled with Cost Explorer (M3).
+- Bedrock cost is an estimate from list prices until it's reconciled with Cost Explorer.
+- In the cloud, add about $0.00015 per invoice for infrastructure (mostly about 5 Step Functions
+  state transitions at $0.025 per 1,000; Lambda and DynamoDB about $0.00003). The free tier covers
+  4,000 transitions a month.
 
 ---
 
@@ -468,14 +508,20 @@ it never belongs in git.
   (M6).
 - Real invoices live in `data/private/`, are never committed, and their eval results are never
   saved.
-- PII redaction before logging: M4.
+- **No secret in the cloud:** the Lambda calls Bedrock with its IAM role, limited to two models
+  through their global profiles.
+- **Least privilege:** three roles. The Lambda reads `inbox/` and writes one table; Step Functions
+  can only invoke that Lambda; EventBridge can only start that workflow.
+- **Logs** carry IDs, status, cost and issue codes only: no names, tax IDs, amounts or file names.
+- Full PII redaction rules: M4.
 
 ---
 
 ## 9. Open items (keep in sync)
 - [x] Paid run on all 4 datasets (M2)
 - [x] Choose the default model (ADR-0008)
-- [ ] Merge PR #3 (M2)
+- [x] Merge PR #3 (M2)
+- [ ] M3: create the Bedrock agreements for Haiku 5.5 and Sonnet 5.5, deploy, run try_pipeline, record the results, merge PR #4, tag v0.1.0
 - [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)
 - [ ] Haiku 5.5 Bedrock agreement (before M3)
 - [ ] Budget action: deny Bedrock at 100%

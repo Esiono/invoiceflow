@@ -7,8 +7,10 @@ per invoice. Built on AWS with Claude (Amazon Bedrock and the Claude API).
 **Status:** M0–M2 done. Claude extraction for Mexican and US invoices, chosen by eval:
 Haiku 5.5 with a Sonnet 5.5 fallback got 160 of 160 invoices fully right (clean and scanned, both
 countries) at about $0.00055 per invoice, about 1/18 of Sonnet alone
-([ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md)). The full README (demo,
-architecture, cost per run, 5-minute setup) ships with v1.0.
+([ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md)).
+M3 (in review): the pipeline on AWS. Upload to S3, then EventBridge, Step Functions and a Lambda
+(XML parser or Claude on Bedrock, no API key in the cloud) write the result to DynamoDB.
+Duplicates are never paid twice ([ADR-0009](docs/adr/0009-m3-pipeline-design.md)).
 
 - Planned architecture and milestones: [docs/architecture.md](docs/architecture.md)
 - Decisions: [docs/adr/](docs/adr/)
@@ -30,6 +32,8 @@ architecture, cost per run, 5-minute setup) ships with v1.0.
 uv sync
 uv run pytest -q
 uv run python evals/run_eval.py --generate 120   # free eval: oracle vs regex, 4 datasets
-aws login --profile invoiceflow && export AWS_PROFILE=invoiceflow AWS_REGION=us-east-2
-uv run python scripts/smoke_llm.py --provider both --tier haiku-4-5
+bash scripts/aws_login.sh                        # temporary AWS credentials
+bash scripts/bedrock_enable_models.sh            # once: Marketplace agreements + smoke calls
+bash scripts/deploy_dev.sh                       # build the Lambda, terraform apply
+uv run python scripts/try_pipeline.py            # upload 3 files, see the results
 ```
