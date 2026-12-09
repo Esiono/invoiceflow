@@ -8,3 +8,5 @@
 
 Study order: read 2 (understand), then 1 (the facts), then drill 3 out loud.
 All three are updated after every decision, eval run, incident or milestone.
+
+Live demo: [../demo.md](../demo.md), a 2-minute script with a pre-call checklist.
