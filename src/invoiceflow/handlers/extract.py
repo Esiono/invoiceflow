@@ -35,6 +35,7 @@ from botocore.exceptions import ClientError
 
 from invoiceflow.extraction.cfdi_xml import CfdiParseError, parse_cfdi_bytes
 from invoiceflow.extraction.result import Extraction, ExtractionFailed
+from invoiceflow.guardrails.redact import redact
 from invoiceflow.validation.rules import has_critical, validate
 
 log = logging.getLogger()
@@ -44,6 +45,16 @@ SUPPORTED = {".pdf", ".xml"}
 # A claim older than this is from a Lambda that crashed or timed out (timeout is 2 minutes),
 # so it may be taken over.
 STALE_CLAIM = timedelta(minutes=15)
+
+
+class ProcessingError(RuntimeError):
+    """What the workflow sees when extraction fails: the error's type name and nothing else.
+
+    Step Functions keeps an error's message in the run history (90 days) and Lambda prints it
+    in the log. A library's message can quote invoice values (a validation error can repeat the
+    value it rejected), so the original message never leaves this function. A redacted copy is
+    logged for debugging, and `from None` drops the original from the traceback.
+    """
 
 
 @dataclass
@@ -175,10 +186,16 @@ def process(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     try:
         fields = _extract(deps, bucket, key, etag, suffix)
     except Exception as exc:
-        # Infrastructure error (S3, DynamoDB, Bedrock after SDK retries): release the claim as
-        # "failed" so a retry can claim it again, then let the workflow see the error.
-        _finish(deps.table, iid, {"status": "failed", "reason": type(exc).__name__})
-        raise
+        # Infrastructure error (S3, DynamoDB, the model API after SDK retries): release the claim
+        # as "failed" so a retry can claim it again, then let the workflow see the error type.
+        error = type(exc).__name__
+        _finish(deps.table, iid, {"status": "failed", "reason": error})
+        log.error(
+            json.dumps(
+                {"invoice_id": iid, "status": "failed", "error": error, "detail": redact(str(exc))}
+            )
+        )
+        raise ProcessingError(error) from None
     _finish(deps.table, iid, fields)
 
     summary = {
