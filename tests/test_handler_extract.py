@@ -11,7 +11,7 @@ from invoiceflow.evaluation.synthetic import generate, generate_us
 from invoiceflow.extraction.cfdi_xml import parse_cfdi_file
 from invoiceflow.extraction.result import Extraction, ExtractionFailed
 from invoiceflow.extraction.schema import Invoice
-from invoiceflow.handlers.extract import Deps, invoice_id, process
+from invoiceflow.handlers.extract import Deps, ProcessingError, invoice_id, process
 
 BUCKET, TABLE = "inbox-test", "invoices-test"
 
@@ -161,7 +161,7 @@ def test_infrastructure_error_releases_the_claim_for_a_retry(aws, docs):
             raise ConnectionError("Bedrock unreachable")
 
     event = upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf")
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ProcessingError, match="^ConnectionError$"):
         process(event, deps(aws, Broken()))
     iid = invoice_id(event["key"], event["etag"].strip('"'))
     item = aws[1].get_item(Key={"invoice_id": iid})["Item"]
@@ -181,3 +181,19 @@ def test_provider_switch_builds_the_right_client(monkeypatch):
     assert type(make_extractor("bedrock").client).__name__ == "AnthropicBedrock"
     with pytest.raises(ValueError):
         make_extractor("openai")
+
+
+def test_error_leaving_the_lambda_carries_no_invoice_values(aws, docs, caplog):
+    """Step Functions keeps error messages for 90 days: only the type may leave."""
+
+    class Leaky(FakeExtractor):
+        def extract(self, data: bytes) -> Extraction:
+            raise ValueError("bad value for issuer ABC010101AB1, contact ana@proveedor.mx")
+
+    event = upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf")
+    with pytest.raises(ProcessingError) as exc:
+        process(event, deps(aws, Leaky()))
+    assert str(exc.value) == "ValueError" and exc.value.__suppress_context__
+    logged = caplog.text
+    assert "ABC010101AB1" not in logged and "ana@proveedor.mx" not in logged
+    assert "[RFC]" in logged and "[EMAIL]" in logged
