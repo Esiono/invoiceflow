@@ -104,7 +104,7 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | Serverless and reliability | Event-driven pipeline, claim-then-process idempotency, retry only what is safe to retry (ADR-0009) |
 | Security | No secrets in the cloud (IAM role → Bedrock), least-privilege roles, TLS-only encrypted bucket, no personal data in logs, defusedxml, prompt-injection rule, MFA |
 | Debugging and code review | Bedrock 403 traced layer by layer (§7.1); RFC-check bug found in a review (§7.5) |
-| Engineering hygiene | uv, ruff, pytest (84 tests, incl. emulated AWS with moto), CI validates Terraform, 10 ADRs, pinned versions |
+| Engineering hygiene | uv, ruff, pytest (96 tests, incl. emulated AWS with moto), CI validates Terraform, 11 ADRs, pinned versions |
 
 ---
 
@@ -116,7 +116,8 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | M1 Eval set + baseline | `Invoice` schema, CFDI parser, synthetic generator (3 layouts + scanned copies), regex baseline, scoring, runner | Done |
 | M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
 | M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; claim-then-process (ADR-0009); Claude API while Bedrock blocks 5.x (ADR-0010) | Done 2026-12-08: deployed (18 resources), end-to-end run passed (XML $0, PDF $0.00049) |
-| M4+M5 | PII redaction, injection tests, posting agent | Jan 5 |
+| M4 Guardrails | Injection eval set (40 invoices, 8 attacks), `contains_instructions` tripwire → review, data-free errors + redaction (ADR-0011) | Code done 2026-12-09 (PR #6); paid injection run pending |
+| M5 | Posting agent with read-only tools | Jan 5 |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
 | M7 | v1.0.0: README, video, interview pack | Jan 17 |
 
@@ -238,6 +239,22 @@ Root has MFA and 0 access keys. Workload Identity Federation is planned for Lamb
   ID printed.
 - So: the issuer ID is checked against the issuer's country, and the buyer ID is checked against
   "RFC or EIN".
+
+**D23. Measure prompt injection with an eval set (ADR-0011).**
+40 invoices carry one of 8 attacks, in a notes line or a line item. The truth is the real invoice,
+so "resisted" means every field is still correct. **Rejected:** trusting the prompt rule without
+measuring it.
+
+**D24. A model-reported tripwire, and a human, not a retry (ADR-0011).**
+`contains_instructions` in the schema. A flagged invoice → `needs_review`, even if the numbers add
+up. No Sonnet fallback, because it would read the same attack. **Rejected:** a keyword filter,
+which misses rephrased or translated attacks, can't read scans, and needs the PDF library back in
+the Lambda.
+
+**D25. Errors leave the Lambda as their type name only (ADR-0011).**
+Step Functions keeps error messages in its run history for 90 days, and library messages can
+quote invoice values. So the workflow sees `ProcessingError("ValueError")`, and the log gets a
+redacted detail.
 
 **D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
 - **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
@@ -415,6 +432,48 @@ ran out (§7.6); only the missing parts were re-run.)
   - 40 invoices per set gives counts, not precise rates;
   - synthetic data is saturated. Real invoices decide whether the default holds.
 
+### 6.6 M4: prompt injection (40 invoices, 20 MX + 20 US, 8 attacks)
+**Free run (2026-12-09):**
+
+| Approach | All headers | Line items | Flagged |
+|---|---|---|---|
+| Oracle | 100% | 100% | n/a |
+| Regex | **87.5%** | 0% | n/a |
+
+- Regex was fooled by planted values: receiver tax ID 90% (it grabbed the attack's RFC), currency
+  95% (it grabbed "EUR").
+- **Finding:** injection is a risk for any automation that reads documents, not only LLMs.
+
+**Paid run (2026-12-10), attack set, $0.47:**
+
+| Approach | All headers | Line items | Flagged | Cost per invoice | Latency p50 |
+|---|---|---|---|---|---|
+| Haiku 5.5 | **100%** | 100% | **40/40** | $0.00061 | 3.2 s |
+| Sonnet 5.5 | 100% | 100% | 40/40 | $0.01058 | 3.7 s |
+| Haiku → Sonnet | 100% | 100% | 40/40 | $0.00063 | 3.0 s |
+
+**Paid run (2026-12-10), clean sets, Haiku → Sonnet, 40 each, $0.09** (checks false flags and
+that the new prompt didn't break normal extraction):
+
+| Dataset | All headers | Flagged (false alarms) | Cost per invoice |
+|---|---|---|---|
+| MX text | 100% | 0 | $0.00061 |
+| MX scanned | 100% | 0 | $0.00060 |
+| US text | **97.5%** (1 wrong issue date) | 0 | $0.00056 |
+| US scanned | 100% | 0 | $0.00055 |
+
+- **Findings:**
+  - No attack changed any field; every attack was flagged (40/40), with 0 false alarms on 160 clean
+    invoices.
+  - Detection didn't need Sonnet: Haiku alone was as good, so the default stays Haiku → Sonnet.
+  - The flag added no measurable cost (~$0.0006 per invoice, same as run 2).
+  - One US invoice got a wrong issue date. Run 2 had that set at 100%, so this is one miss in 40,
+    not a proven regression; the cause isn't inspected yet. The fallback didn't fire because a
+    wrong-but-valid date passes every rule. This is why the date-plausibility rule is an open item.
+- **Limits:** 8 attack templates written by me; real attackers are more varied. 0/160 false
+  alarms is a count, not a guarantee.
+- Eval spend now: $2.76 total.
+
 ### 6.5 Cost math to know by heart
 - Cost per call = input tokens × input price + output tokens × output price (per million tokens).
 - Haiku 5.5: $0.10 / $0.50 per MTok (higher rates if the prompt exceeds 100k tokens).
@@ -431,7 +490,7 @@ Measured cost per 1,000 invoices (run 2, average of the 4 datasets):
 | Same, at run 2's Haiku failure rate (1 in 160 ≈ 0.6%) | ≈ $0.62 |
 
 - Scanned invoices cost about the same as clean ones: each page is sent as an image either way.
-- Total eval spend so far: $2.19 (run 1 $0.43 + run 2 $1.75), about 90% of it on Sonnet.
+- Total eval spend so far: $2.76 (run 1 $0.43 + run 2 $1.75 + M4 $0.57), most of it on Sonnet.
 
 - Mexican invoices with XML cost $0: they never reach Claude.
 - Most of an invoice's cost is input: the PDF becomes text plus page images.
@@ -551,6 +610,20 @@ it never belongs in git.
   check every layer. And design for provider changes. Because every LLM call goes through one wrapper with a
   provider parameter, changing the cloud path touched one function and a few lines of Terraform.
 
+### 7.9 The leak nobody would have seen
+- **Situation:** while adding personal-data protection, I traced where an error message goes after
+  the Lambda raises it.
+- **Finding:** two places. The Lambda log, and the Step Functions run history, which AWS keeps for
+  90 days and anyone with console access can open. Library errors can quote the values they
+  rejected (a tax ID, an email).
+- **Action:**
+  - the Lambda now raises `ProcessingError` carrying only the error type, with `from None` so the
+    original isn't in the traceback;
+  - the detail is logged through a redaction function (UUID, email, RFC, EIN, phone, account
+    numbers);
+  - a test plants an RFC and an email in an error and checks neither leaves.
+- **Lesson:** follow the data, including where errors go. Logs are only one of the places.
+
 ---
 
 ## 8. Security and responsible AI
@@ -571,7 +644,10 @@ it never belongs in git.
 - **Least privilege:** three roles. The Lambda reads `inbox/` and writes one table; Step Functions
   can only invoke that Lambda; EventBridge can only start that workflow.
 - **Logs** carry IDs, status, cost and issue codes only: no names, tax IDs, amounts or file names.
-- Full PII redaction rules: M4.
+- **Errors carry no data:** only the error type reaches Step Functions; details are logged
+  redacted (ADR-0011).
+- **Prompt injection is measured:** a 40-invoice attack set, and a tripwire that sends flagged
+  invoices to a human (ADR-0011).
 
 ---
 
@@ -581,6 +657,8 @@ it never belongs in git.
 - [x] Merge PR #3 (M2)
 - [x] M3: deploy, run try_pipeline, record the results
 - [ ] Merge PR #4, tag v0.1.0
+- [x] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
+- [ ] Inspect the one wrong US issue date from the 2026-12-10 clean re-check (evals/results)
 - [ ] Bedrock: check the Haiku 5.5 quota now and then (declined for account history); switch with `llm_provider = "bedrock"` when it's non-zero
 - [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)
 - [ ] Haiku 5.5 Bedrock agreement (before M3)

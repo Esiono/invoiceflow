@@ -178,3 +178,22 @@ def test_default_is_haiku_with_sonnet_fallback():
     from invoiceflow.extraction.claude_extract import DEFAULT_FALLBACK_TIER, DEFAULT_TIER
 
     assert (DEFAULT_TIER, DEFAULT_FALLBACK_TIER) == ("haiku", "sonnet")
+
+
+def test_instructions_flag_is_kept_off_the_invoice_and_reported(pdf: Path):
+    reply_json = json.dumps({**GOOD, "contains_instructions": True})
+    result = ClaudeExtractor(FakeClient(reply(reply_json)), "anthropic", "haiku", "sonnet")(pdf)
+    assert result.instructions_detected
+    assert "INSTRUCTIONS_IN_DOCUMENT" in result.issues
+    assert result.attempts == 1  # a flag sends the invoice to a human, it doesn't trigger Sonnet
+
+
+def test_clean_document_is_not_flagged(pdf: Path):
+    reply_json = json.dumps({**GOOD, "contains_instructions": False})
+    result = ClaudeExtractor(FakeClient(reply(reply_json)), "anthropic", "haiku")(pdf)
+    assert not result.instructions_detected and "INSTRUCTIONS_IN_DOCUMENT" not in result.issues
+
+
+def test_schema_requires_the_flag():
+    assert "contains_instructions" in INVOICE_JSON_SCHEMA["required"]
+    assert INVOICE_JSON_SCHEMA["properties"]["contains_instructions"]["type"] == "boolean"
