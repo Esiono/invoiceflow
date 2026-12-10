@@ -288,6 +288,12 @@ interface.
   is the wrong habit); Xero (good API, but stronger outside the US); NetSuite (mid-market and
   enterprise, no simple free sandbox); Mexican desktop systems such as CONTPAQi or Aspel (no
   simple public cloud API to test against).
+- **Set up (2026-12-10):** sandbox "Sandbox Company US eda1" (QuickBooks Online Plus, US),
+  Company ID 9341458877179775; app "InvoiceFlow" with the Accounting scope only (no Payments).
+  Client ID and Secret go to SSM under `/invoiceflow/dev/qbo/` with `scripts/store_qbo_keys.sh`.
+- **Note:** Intuit's Accounting scope is read *and* write; there's no read-only scope. So
+  "read-only" is enforced by our code (the `Books` interface has no write method), and in M6 by
+  giving write access only to the executor.
 - **Kept open:** the `Books` interface means another system (Xero, NetSuite) is a new client
   class, not a rewrite.
 

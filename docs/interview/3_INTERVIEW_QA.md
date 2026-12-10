@@ -636,6 +636,11 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > books or paying for a subscription. And because the agent talks to a `Books` interface, Xero or
 > NetSuite would be one new class, not a rewrite."
 
+**Q: The QuickBooks scope can write. How is the agent read-only?**
+> "Intuit's Accounting scope covers read and write; there's no read-only option. So I enforce it
+> in my own code: the interface the agent's tools use has no write method at all. In M6 the only
+> component that writes is the executor, and it runs only after a human approves."
+
 **Q: Why not a Mexican accounting system?**
 > "The company that pays the bills here is in the US. Mexican systems like CONTPAQi and Aspel
 > matter for the seller's side, but they don't offer a simple public cloud API to test against.
