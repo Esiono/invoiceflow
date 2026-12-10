@@ -1,0 +1,117 @@
+"""What the agent may read from the accounting system, and a fake one for tests and evals.
+
+`Books` is the interface. M5 ships `FakeBooks` (in memory, $0, deterministic); the QuickBooks
+sandbox client implements the same methods later. Every method only reads: there is no way
+to create or change anything through this interface. Writes come in M6, after human approval,
+through a separate executor.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class Vendor:
+    id: str
+    name: str
+    tax_id: str  # RFC or EIN, as stored in the books
+    country: str  # MX or US
+
+
+@dataclass(frozen=True)
+class Account:
+    id: str
+    name: str
+    type: str  # QuickBooks account type, e.g. "Expense", "Other Current Asset"
+
+
+@dataclass(frozen=True)
+class Bill:
+    """A bill already in the books."""
+
+    id: str
+    vendor_id: str
+    txn_date: date
+    total: Decimal
+    currency: str
+    account_id: str  # expense account its lines were posted to
+    ref: str = ""  # CFDI UUID or the vendor's invoice number, if recorded
+
+
+class Books(Protocol):
+    def search_vendors(self, query: str) -> list[Vendor]: ...
+    def get_vendor(self, vendor_id: str) -> Vendor | None: ...
+    def expense_accounts(self) -> list[Account]: ...
+    def get_account(self, account_id: str) -> Account | None: ...
+    def recent_bills(self, vendor_id: str, limit: int = 5) -> list[Bill]: ...
+    def tax_account(self, country: str) -> Account: ...
+
+
+def normalize_tax_id(tax_id: str) -> str:
+    return tax_id.replace(" ", "").upper()
+
+
+def normalize_name(name: str) -> str:
+    """Lowercase, no punctuation, no legal suffixes: 'ACME, S.A. de C.V.' -> 'acme'."""
+    text = "".join(c if c.isalnum() else " " for c in name.lower())
+    stop = {"s", "a", "de", "c", "v", "sa", "cv", "rl", "srl", "inc", "llc", "corp", "co", "ltd"}
+    return " ".join(w for w in text.split() if w not in stop)
+
+
+# Chart of accounts for the fake books: names follow QuickBooks' default US chart.
+ACCOUNTS: tuple[Account, ...] = (
+    Account("60", "Office Supplies", "Expense"),
+    Account("61", "Software & Subscriptions", "Expense"),
+    Account("62", "Freight & Shipping", "Expense"),
+    Account("63", "Customs & Brokerage Fees", "Expense"),
+    Account("64", "Legal & Professional Services", "Expense"),
+    Account("65", "Repairs & Maintenance", "Expense"),
+    Account("66", "Utilities", "Expense"),
+    # Not expenses: where tax lines go (chosen by code, not by the agent).
+    Account("20", "IVA Acreditable", "Other Current Asset"),
+    Account("67", "Sales Tax Paid", "Expense"),
+)
+TAX_ACCOUNT_IDS = {"MX": "20", "US": "67"}
+
+
+@dataclass
+class FakeBooks:
+    vendors: list[Vendor] = field(default_factory=list)
+    bills: list[Bill] = field(default_factory=list)
+    accounts: tuple[Account, ...] = ACCOUNTS
+
+    def search_vendors(self, query: str) -> list[Vendor]:
+        """Match by tax ID (exact) or by name (normalized substring)."""
+        q_id = normalize_tax_id(query)
+        q_name = normalize_name(query)
+        hits = []
+        for v in self.vendors:
+            name = normalize_name(v.name)
+            if normalize_tax_id(v.tax_id) == q_id or (
+                q_name and (q_name in name or name in q_name)
+            ):
+                hits.append(v)
+        return hits[:10]
+
+    def get_vendor(self, vendor_id: str) -> Vendor | None:
+        return next((v for v in self.vendors if v.id == vendor_id), None)
+
+    def expense_accounts(self) -> list[Account]:
+        tax_ids = set(TAX_ACCOUNT_IDS.values())
+        return [a for a in self.accounts if a.type == "Expense" and a.id not in tax_ids]
+
+    def get_account(self, account_id: str) -> Account | None:
+        return next((a for a in self.accounts if a.id == account_id), None)
+
+    def recent_bills(self, vendor_id: str, limit: int = 5) -> list[Bill]:
+        mine = [b for b in self.bills if b.vendor_id == vendor_id]
+        return sorted(mine, key=lambda b: b.txn_date, reverse=True)[:limit]
+
+    def tax_account(self, country: str) -> Account:
+        account = self.get_account(TAX_ACCOUNT_IDS[country])
+        assert account is not None
+        return account

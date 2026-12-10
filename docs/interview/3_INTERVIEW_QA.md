@@ -599,6 +599,42 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 
 ---
 
+## G3. The posting agent (M5)
+
+**Q: Why is this an agent and not a lookup?**
+> "Vendor names on invoices don't match the books exactly, new vendors show up, and the right
+> expense account depends on what was bought and how that vendor was booked before. A table
+> breaks on the first new name. The agent can search, read the vendor's past bills, and choose."
+
+**Q: How do you stop the agent from doing damage?**
+> "Three ways. Its tools can only read: the interface has no write method. Every reply must be a
+> tool call, with a 6-turn limit, so it ends in a proposal or a 'didn't finish' result. And code
+> checks the proposal: the vendor's stored tax ID must match the invoice, every account must be
+> a real expense account, the lines must add up, and no earlier bill may have the same UUID. Then
+> a human approves before anything is written."
+
+**Q: What if the model picks a vendor with a similar name but it's the wrong company?**
+> "The tax ID check catches it. The model's choice is a suggestion; the RFC or EIN on file has to
+> match the one on the invoice, or it goes to review."
+
+**Q: Why does code add the tax line instead of the model?**
+> "It's a rule, not a judgment. Mexican IVA goes to IVA Acreditable, an asset, because it's
+> credited against IVA owed; US sales tax goes to an expense. A rule in code is right every time
+> and costs nothing."
+
+**Q: How do you test an agent without paying for it?**
+> "The books are an interface. Tests use an in-memory fake and replace Claude with a script of
+> replies, so I can test the invented-vendor, wrong-tax-ID, duplicate and never-finishes cases
+> offline in seconds. The paid agent eval runs the real model against the same fake books, so the
+> answers are exact."
+
+**Q: Can a malicious invoice hijack the agent?**
+> "Invoices with text aimed at an AI are flagged at extraction and never reach the agent. If one
+> slipped through, the agent still can't write, and every choice it makes is checked against the
+> books by code."
+
+---
+
 ## H. Behavioral
 
 **Q: Tell me about a time you made a decision with incomplete information.**

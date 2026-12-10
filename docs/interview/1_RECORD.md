@@ -116,8 +116,8 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | M1 Eval set + baseline | `Invoice` schema, CFDI parser, synthetic generator (3 layouts + scanned copies), regex baseline, scoring, runner | Done |
 | M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
 | M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; claim-then-process (ADR-0009); Claude API while Bedrock blocks 5.x (ADR-0010) | Done 2026-12-08: deployed (18 resources), end-to-end run passed (XML $0, PDF $0.00049) |
-| M4 Guardrails | Injection eval set (40 invoices, 8 attacks), `contains_instructions` tripwire → review, data-free errors + redaction (ADR-0011) | Code done 2026-12-09 (PR #6); paid injection run pending |
-| M5 | Posting agent with read-only tools | Jan 5 |
+| M4 Guardrails | Injection eval set (40 invoices, 8 attacks), `contains_instructions` tripwire → review, data-free errors + redaction (ADR-0011) | Done 2026-12-10: 100% correct, 40/40 flagged, 0/160 false flags; deployed |
+| M5 Posting agent | Read-only tools, forced tool loop, code-checked proposals (ADR-0012); fake books first, then QuickBooks sandbox | Layer 1 in progress (2026-12-10) |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
 | M7 | v1.0.0: README, video, interview pack | Jan 17 |
 
@@ -255,6 +255,26 @@ the Lambda.
 Step Functions keeps error messages in its run history for 90 days, and library messages can
 quote invoice values. So the workflow sees `ProcessingError("ValueError")`, and the log gets a
 redacted detail.
+
+**D26. The posting agent can only read; code checks its proposal (ADR-0012).**
+- Tools: search vendors, list expense accounts, read a vendor's recent bills, and
+  `propose_bill` to hand in the answer. Nothing can write; writing is M6, after approval.
+- `tool_choice: any` makes every reply a tool call, with a 6-turn limit: the loop ends through
+  `propose_bill` or the limit, never loose text.
+- Code turns the answer into `proposed` only if: the vendor exists and its tax ID matches the
+  invoice; every account is an expense account; the lines add up; and no earlier bill has the
+  same UUID or the same date and total. Otherwise `needs_review`, with the reasons.
+- **Rejected:** letting the agent write (a wrong vendor becomes a real payable); rules only
+  (break on name variants and new vendors); pasting every vendor into the prompt (doesn't scale).
+
+**D27. The tax line is a rule, so code adds it (ADR-0012).**
+MX IVA goes to "IVA Acreditable" (an asset, credited against IVA owed); US sales tax goes to
+"Sales Tax Paid" (an expense). The model never chooses it.
+
+**D28. Build the agent against fake books first (ADR-0012).**
+`FakeBooks` has the same interface the QuickBooks client will, so the tests (scripted Claude
+replies, $0) and the agent eval have exact answers. The real sandbox plugs in behind the same
+interface.
 
 **D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
 - **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
@@ -658,6 +678,8 @@ it never belongs in git.
 - [x] M3: deploy, run try_pipeline, record the results
 - [ ] Merge PR #4, tag v0.1.0
 - [x] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
+- [ ] M5: agent eval on fake books (vendor, account, duplicate, review decisions; cost per invoice)
+- [ ] M5: QuickBooks sandbox client (Eduardo: Intuit developer account, Company ID; keys to SSM)
 - [ ] Inspect the one wrong US issue date from the 2026-12-10 clean re-check (evals/results)
 - [ ] Bedrock: check the Haiku 5.5 quota now and then (declined for account history); switch with `llm_provider = "bedrock"` when it's non-zero
 - [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)

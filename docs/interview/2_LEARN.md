@@ -253,6 +253,45 @@ send doubt to a human; keep data out of errors.
 
 ---
 
+## L5c. The posting agent (M5), from zero
+
+**What a bill is.** In accounting software, a *bill* is money you owe a vendor. It has: the
+vendor record, a date, lines (each with an amount and an *expense account*, the category the
+money goes to, like "Freight & Shipping"), and a total. Recording the bill is what lets the
+company pay it and report the expense.
+
+**What an agent is, here.** A model call in a loop, where the model can ask for *tools*:
+1. We send Claude the invoice and a list of tools (name, description, input format).
+2. Claude replies with a `tool_use` block: "call `search_vendors` with query ACM010203AB1".
+3. Our code runs the tool and sends back a `tool_result` with the same ID.
+4. Repeat until Claude calls `propose_bill`, which ends the loop.
+
+The model never touches the books itself. It asks; our code decides whether to run the tool, and
+these tools can only read.
+
+**Why force a tool on every reply.** `tool_choice: any` means each reply must be a tool call.
+So the only exits are `propose_bill` or the 6-turn limit. There's never a paragraph of text to
+interpret, and a confused model can't loop forever (and every turn costs money).
+
+**Why code checks the answer.** The model can be confidently wrong: pick a vendor with a similar
+name, invent an ID, or put a line on the tax account. Each of these has a simple, exact check
+(the vendor's stored tax ID must equal the invoice's; the account must be an expense account; the
+lines must add up; no earlier bill with the same UUID). If any check fails, the proposal goes to a
+human with the reason. The model does the judgment; code does the verification.
+
+**Why the tax line isn't the model's job.** Where tax goes is a fixed rule: in Mexico, IVA you
+paid is an asset ("IVA Acreditable") because it's credited against the IVA you owe; in the US,
+sales tax paid is an expense. Rules belong in code.
+
+**Fake books.** `FakeBooks` is an in-memory list of vendors, accounts and past bills with the
+same methods the QuickBooks client will have. Tests replace Claude with a script of replies, so
+every test runs offline, for $0, with the same result each time.
+
+**Remember:** the agent reads and proposes; code checks; a human approves; only then does
+anything get written (M6).
+
+---
+
 ## L6. Evals from zero
 
 ### What an eval is
@@ -578,3 +617,8 @@ nobody running a server.
 | Tripwire | A check that doesn't block an attack itself but makes sure a human sees it |
 | False positive | A clean invoice flagged by mistake; it costs a review, not a wrong write |
 | Redaction | Replacing identifying values with labels before text is stored |
+| Bill | Money owed to a vendor, recorded with lines posted to expense accounts |
+| Expense account | The category an amount is booked to, e.g. Freight & Shipping |
+| Tool use | The model asks our code to run a named function and gets the result back |
+| Agent | A model in a loop that calls tools until it reaches an answer |
+| tool_choice any | API setting: every reply must be a tool call |
