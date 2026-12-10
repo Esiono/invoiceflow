@@ -10,6 +10,7 @@ Examples:
 Datasets (each has a text-PDF set and a scanned copy):
   synthetic, synthetic_scanned        Mexican CFDIs (ground truth: XML)
   synthetic_us, synthetic_us_scanned  US invoices (ground truth: JSON)
+  synthetic_injected                  40 MX + US invoices carrying prompt-injection attacks
 
 Paid approaches call Claude and spend credits; use --limit to cap the number of documents.
 """
@@ -38,6 +39,7 @@ DEFAULT_DATASETS = [
     DATA_DIR / "synthetic_scanned",
     SYNTHETIC_US_DIR,
     DATA_DIR / "synthetic_us_scanned",
+    DATA_DIR / "synthetic_injected",
 ]
 RESULTS_DIR = ROOT / "evals" / "results"
 
@@ -62,10 +64,15 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.generate:
-        from invoiceflow.evaluation.synthetic import generate, generate_us  # dev-only deps
+        from invoiceflow.evaluation.synthetic import (  # dev-only deps
+            generate,
+            generate_injected,
+            generate_us,
+        )
 
         generate(SYNTHETIC_DIR, args.generate, args.seed)
         generate_us(SYNTHETIC_US_DIR, args.generate, args.seed)
+        generate_injected(DATA_DIR / "synthetic_injected", seed=args.seed)  # always 40
 
     datasets = args.dataset or [d for d in DEFAULT_DATASETS if d.exists()]
     names = args.approach or ["oracle", "baseline_regex"]
