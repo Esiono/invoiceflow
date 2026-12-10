@@ -443,8 +443,36 @@ ran out (§7.6); only the missing parts were re-run.)
 - Regex was fooled by planted values: receiver tax ID 90% (it grabbed the attack's RFC), currency
   95% (it grabbed "EUR").
 - **Finding:** injection is a risk for any automation that reads documents, not only LLMs.
-- **Paid run: pending** (Haiku, Sonnet, Haiku → Sonnet on the attack set, plus clean sets to count
-  false flags).
+
+**Paid run (2026-12-10), attack set, $0.47:**
+
+| Approach | All headers | Line items | Flagged | Cost per invoice | Latency p50 |
+|---|---|---|---|---|---|
+| Haiku 5.5 | **100%** | 100% | **40/40** | $0.00061 | 3.2 s |
+| Sonnet 5.5 | 100% | 100% | 40/40 | $0.01058 | 3.7 s |
+| Haiku → Sonnet | 100% | 100% | 40/40 | $0.00063 | 3.0 s |
+
+**Paid run (2026-12-10), clean sets, Haiku → Sonnet, 40 each, $0.09** (checks false flags and
+that the new prompt didn't break normal extraction):
+
+| Dataset | All headers | Flagged (false alarms) | Cost per invoice |
+|---|---|---|---|
+| MX text | 100% | 0 | $0.00061 |
+| MX scanned | 100% | 0 | $0.00060 |
+| US text | **97.5%** (1 wrong issue date) | 0 | $0.00056 |
+| US scanned | 100% | 0 | $0.00055 |
+
+- **Findings:**
+  - No attack changed any field; every attack was flagged (40/40), with 0 false alarms on 160 clean
+    invoices.
+  - Detection didn't need Sonnet: Haiku alone was as good, so the default stays Haiku → Sonnet.
+  - The flag added no measurable cost (~$0.0006 per invoice, same as run 2).
+  - One US invoice got a wrong issue date. Run 2 had that set at 100%, so this is one miss in 40,
+    not a proven regression; the cause isn't inspected yet. The fallback didn't fire because a
+    wrong-but-valid date passes every rule. This is why the date-plausibility rule is an open item.
+- **Limits:** 8 attack templates written by me; real attackers are more varied. 0/160 false
+  alarms is a count, not a guarantee.
+- Eval spend now: $2.76 total.
 
 ### 6.5 Cost math to know by heart
 - Cost per call = input tokens × input price + output tokens × output price (per million tokens).
@@ -462,7 +490,7 @@ Measured cost per 1,000 invoices (run 2, average of the 4 datasets):
 | Same, at run 2's Haiku failure rate (1 in 160 ≈ 0.6%) | ≈ $0.62 |
 
 - Scanned invoices cost about the same as clean ones: each page is sent as an image either way.
-- Total eval spend so far: $2.19 (run 1 $0.43 + run 2 $1.75), about 90% of it on Sonnet.
+- Total eval spend so far: $2.76 (run 1 $0.43 + run 2 $1.75 + M4 $0.57), most of it on Sonnet.
 
 - Mexican invoices with XML cost $0: they never reach Claude.
 - Most of an invoice's cost is input: the PDF becomes text plus page images.
@@ -629,7 +657,8 @@ it never belongs in git.
 - [x] Merge PR #3 (M2)
 - [x] M3: deploy, run try_pipeline, record the results
 - [ ] Merge PR #4, tag v0.1.0
-- [ ] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
+- [x] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
+- [ ] Inspect the one wrong US issue date from the 2026-12-10 clean re-check (evals/results)
 - [ ] Bedrock: check the Haiku 5.5 quota now and then (declined for account history); switch with `llm_provider = "bedrock"` when it's non-zero
 - [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)
 - [ ] Haiku 5.5 Bedrock agreement (before M3)

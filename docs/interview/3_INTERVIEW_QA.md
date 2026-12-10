@@ -281,7 +281,21 @@ Use the 30-second pitch (Part 1, §1). Then stop.
 **Q: What did the injection test show?**
 > "Before any model ran, it showed that my regex baseline was fooled: it scored 87.5% because it
 > grabbed the tax ID and currency the attack planted. Injection isn't only an LLM problem; any
-> automation that reads the document can be steered. [Add the paid-run numbers once recorded.]"
+> automation that reads the document can be steered. With Claude, all three setups (Haiku, Sonnet,
+> Haiku with Sonnet fallback) got every field right on all 40 attacked invoices and flagged all 40.
+> On 160 clean invoices there were 0 false flags. The small model was enough, so the default didn't
+> change. The caveat: 8 attack templates written by me are a floor, not proof."
+
+**Q: Did adding the injection check hurt normal accuracy or cost?**
+> "I re-ran the 4 clean sets to check. Cost stayed at about $0.0006 per invoice. Accuracy was 100% on
+> three sets and 97.5% on US text: one wrong issue date. That set was 100% in the previous run, so
+> one miss in 40 isn't a proven regression, but I logged it to inspect. It also shows a gap: a wrong
+> date that's still a valid date passes every rule, so the fallback never fires. That's why a
+> date-plausibility check is on my list."
+
+**Q: How much did all your evals cost?**
+> "About $2.76 in model calls across every paid run. Most of it was Sonnet, which I ran to measure
+> what the bigger model buys. The answer on this data was: nothing, at 17 times the price."
 
 **Q: Why not retry with the bigger model when an attack is detected?**
 > "It would read the same attack. A detected attack is a reason for a human to look, not for a
