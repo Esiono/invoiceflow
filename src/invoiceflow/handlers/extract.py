@@ -135,14 +135,18 @@ def _finish(table: Any, iid: str, fields: dict[str, Any]) -> None:
 def _result_fields(extraction: Extraction) -> dict[str, Any]:
     inv = extraction.invoice
     issues = validate(inv)
+    codes = [i.code for i in issues]
+    if extraction.instructions_detected:
+        codes.append("INSTRUCTIONS_IN_DOCUMENT")
+    review = has_critical(issues) or extraction.instructions_detected
     return {
-        "status": "needs_review" if has_critical(issues) else "extracted",
+        "status": "needs_review" if review else "extracted",
         "country": inv.country,
         "currency": inv.currency,
         "total": str(inv.total),  # money as an exact string, the same as in the Invoice JSON
         "issue_date": inv.issue_date.isoformat(),
         "invoice": inv.model_dump_json(),
-        "issues": [i.code for i in issues],
+        "issues": codes,
         "cost_usd": str(extraction.cost_usd),
         "model": extraction.model,
         "attempts": extraction.attempts,

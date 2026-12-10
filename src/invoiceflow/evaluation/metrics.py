@@ -99,6 +99,9 @@ class Report:
     cost_usd_total: Decimal = Decimal(0)
     latency_ms_p50: int = 0
     fallbacks: int = 0
+    # Documents where the model reported text addressed to an AI (prompt-injection tripwire).
+    # On the injection set this should be every document; on clean sets, zero.
+    flagged: int = 0
     failures: list[str] = field(default_factory=list)
     # Distinct error messages and how many documents hit each one, so a failed run explains itself.
     error_messages: dict[str, int] = field(default_factory=dict)
