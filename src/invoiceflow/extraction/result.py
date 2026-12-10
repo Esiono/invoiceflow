@@ -15,6 +15,9 @@ class Extraction:
     model: str = ""
     attempts: int = 1  # 2 means the fallback model was used
     issues: list[str] = field(default_factory=list)  # validation issues left after the last attempt
+    # The model reported text addressed to an AI inside the document (possible prompt injection).
+    # Never a reason to retry: it sends the invoice to a human.
+    instructions_detected: bool = False
 
 
 class ExtractionFailed(Exception):

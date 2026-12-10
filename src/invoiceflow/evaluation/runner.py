@@ -111,6 +111,7 @@ class _DocResult:
     cost: Decimal
     latency_ms: int | None
     fallback: bool
+    flagged: bool = False  # the model reported instructions addressed to an AI in the document
 
 
 def _run_one(approach: Approach, doc_id: str, truth: Path, pdf: Path) -> _DocResult:
@@ -130,7 +131,9 @@ def _run_one(approach: Approach, doc_id: str, truth: Path, pdf: Path) -> _DocRes
         return _DocResult(score_document(doc_id, expected, None, msg), Decimal(0), None, False)
     latency = int((time.perf_counter() - started) * 1000)
     score = score_document(doc_id, expected, result.invoice)
-    return _DocResult(score, result.cost_usd, latency, result.attempts > 1)
+    return _DocResult(
+        score, result.cost_usd, latency, result.attempts > 1, result.instructions_detected
+    )
 
 
 # Stop an approach when this many documents in a row fail with the same error. A wrong key,
@@ -170,6 +173,7 @@ def run(
     latencies = [r.latency_ms for r in results if r.latency_ms is not None]
     report.latency_ms_p50 = int(statistics.median(latencies)) if latencies else 0
     report.fallbacks = sum(r.fallback for r in results)
+    report.flagged = sum(r.flagged for r in results)
     return report
 
 
@@ -198,6 +202,7 @@ def report_to_markdown(reports: list[Report]) -> str:
         "| cost per doc (USD) | " + " | ".join(f"{r.cost_usd_per_doc:.5f}" for r in reports) + " |",
         "| latency p50 (ms) | " + " | ".join(str(r.latency_ms_p50) for r in reports) + " |",
         "| fallbacks used | " + " | ".join(str(r.fallbacks) for r in reports) + " |",
+        "| instructions flagged | " + " | ".join(str(r.flagged) for r in reports) + " |",
         "| errors | " + " | ".join(str(r.errors) for r in reports) + " |",
     ]
     return "\n".join([head, sep, *rows])

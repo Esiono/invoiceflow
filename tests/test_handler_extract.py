@@ -197,3 +197,14 @@ def test_error_leaving_the_lambda_carries_no_invoice_values(aws, docs, caplog):
     logged = caplog.text
     assert "ABC010101AB1" not in logged and "ana@proveedor.mx" not in logged
     assert "[RFC]" in logged and "[EMAIL]" in logged
+
+
+def test_flagged_document_goes_to_review_even_if_numbers_add_up(aws, docs):
+    truth = Invoice.model_validate_json(docs["us_json"].read_bytes())
+
+    class Flagging(FakeExtractor):
+        def extract(self, data: bytes) -> Extraction:
+            return Extraction(truth, Decimal("0.0005"), "haiku", 1, [], instructions_detected=True)
+
+    out = process(upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf"), deps(aws, Flagging()))
+    assert out["status"] == "needs_review" and "INSTRUCTIONS_IN_DOCUMENT" in out["issues"]
