@@ -89,3 +89,16 @@ def test_usage_reads_cache_write_breakdown():
     )
     u = usage_from_sdk(usage)
     assert (u.cache_write_5m_tokens, u.cache_write_1h_tokens, u.cache_read_tokens) == (100, 200, 0)
+
+
+def test_content_blocks_are_returned_as_dicts_for_tool_loops():
+    msg = make_message(stop_reason="tool_use")
+    msg.content = [
+        NS(type="text", text="Looking up the vendor."),
+        NS(type="tool_use", id="toolu_1", name="search_vendors", input={"query": "ACME"}),
+    ]
+    result = call(FakeClient(msg))
+    assert result.content == [
+        {"type": "text", "text": "Looking up the vendor."},
+        {"type": "tool_use", "id": "toolu_1", "name": "search_vendors", "input": {"query": "ACME"}},
+    ]

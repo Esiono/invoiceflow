@@ -1,0 +1,148 @@
+"""A proposed bill, and the checks code runs on it before a human ever sees it.
+
+The agent suggests; this module decides whether the suggestion is safe to show as "ready to
+approve". Every check is deterministic, so a wrong vendor, an invented account or a duplicate
+is caught even if the model is confidently wrong.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from invoiceflow.agent.books import Books, normalize_tax_id
+from invoiceflow.extraction.schema import Invoice
+
+TOLERANCE = Decimal("0.01")
+DUPLICATE_LOOKBACK = 50  # how many of the vendor's latest bills the duplicate check reads
+
+# Issue codes (stored with the proposal; a reviewer sees why it was held).
+AGENT_ASKED_REVIEW = "AGENT_ASKED_REVIEW"
+AGENT_DID_NOT_FINISH = "AGENT_DID_NOT_FINISH"
+BAD_PROPOSAL = "BAD_PROPOSAL"
+VENDOR_NOT_FOUND = "VENDOR_NOT_FOUND"
+VENDOR_TAX_ID_MISMATCH = "VENDOR_TAX_ID_MISMATCH"
+ACCOUNT_NOT_EXPENSE = "ACCOUNT_NOT_EXPENSE"
+LINES_DONT_MATCH_SUBTOTAL = "LINES_DONT_MATCH_SUBTOTAL"
+TOTAL_MISMATCH = "TOTAL_MISMATCH"
+POSSIBLE_DUPLICATE = "POSSIBLE_DUPLICATE"
+
+
+@dataclass(frozen=True)
+class ProposedLine:
+    description: str
+    amount: Decimal
+    account_id: str
+    account_name: str = ""
+
+
+@dataclass
+class Proposal:
+    status: str  # "proposed" (ready for a human to approve) or "needs_review"
+    vendor_id: str = ""
+    vendor_name: str = ""
+    txn_date: str = ""
+    ref: str = ""  # CFDI UUID when there is one
+    currency: str = ""
+    lines: list[ProposedLine] = field(default_factory=list)
+    total: Decimal = Decimal("0")
+    reason: str = ""  # the agent's one-line explanation
+    issues: list[str] = field(default_factory=list)
+    cost_usd: Decimal = Decimal("0")
+    model: str = ""
+    turns: int = 0
+    tool_calls: list[str] = field(default_factory=list)  # names only: inputs may hold invoice data
+
+    def to_dict(self) -> dict[str, Any]:
+        """Plain types for DynamoDB or JSON: Decimals become strings."""
+        data = asdict(self)
+        data["total"] = str(self.total)
+        data["cost_usd"] = str(self.cost_usd)
+        data["lines"] = [{**line, "amount": str(line["amount"])} for line in data["lines"]]
+        return data
+
+
+def _money(value: Any) -> Decimal | None:
+    try:
+        amount = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+    return amount if amount.is_finite() else None
+
+
+def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Proposal:
+    """Turn the agent's propose_bill input into a checked Proposal."""
+    issues: list[str] = []
+    proposal = Proposal(
+        status="needs_review",
+        txn_date=invoice.issue_date.isoformat(),
+        ref=invoice.uuid or "",
+        currency=invoice.currency,
+        reason=str(answer.get("reason", ""))[:500],
+    )
+    if answer.get("decision") != "propose":
+        issues.append(AGENT_ASKED_REVIEW)
+
+    # Vendor: must exist, and its stored tax ID must be the invoice issuer's.
+    vendor = books.get_vendor(str(answer.get("vendor_id", "")))
+    if vendor is None:
+        issues.append(VENDOR_NOT_FOUND)
+    else:
+        proposal.vendor_id, proposal.vendor_name = vendor.id, vendor.name
+        if vendor.tax_id and normalize_tax_id(vendor.tax_id) != normalize_tax_id(
+            invoice.issuer_tax_id
+        ):
+            issues.append(VENDOR_TAX_ID_MISMATCH)
+
+    # Expense lines: every account must be a real expense account; amounts must parse.
+    expense_ids = {a.id for a in books.expense_accounts()}
+    raw_lines = answer.get("lines")
+    if not isinstance(raw_lines, list) or not raw_lines:
+        issues.append(BAD_PROPOSAL)
+        raw_lines = []
+    for raw in raw_lines:
+        amount = _money(raw.get("amount")) if isinstance(raw, dict) else None
+        if amount is None:
+            issues.append(BAD_PROPOSAL)
+            continue
+        account_id = str(raw.get("account_id", ""))
+        account = books.get_account(account_id)
+        if account is None or account_id not in expense_ids:
+            issues.append(ACCOUNT_NOT_EXPENSE)
+        proposal.lines.append(
+            ProposedLine(
+                description=str(raw.get("description", ""))[:200],
+                amount=amount,
+                account_id=account_id,
+                account_name=account.name if account else "",
+            )
+        )
+    if (
+        abs(sum((line.amount for line in proposal.lines), Decimal("0")) - invoice.subtotal)
+        > TOLERANCE
+    ):
+        issues.append(LINES_DONT_MATCH_SUBTOTAL)
+
+    # Tax line: chosen by code from the issuer's country, never by the model.
+    # MX: IVA you can credit is an asset; US: sales tax paid is an expense.
+    if invoice.tax_total > 0 and invoice.country in ("MX", "US"):
+        tax = books.tax_account(invoice.country)
+        label = "IVA" if invoice.country == "MX" else "Sales tax"
+        proposal.lines.append(ProposedLine(label, invoice.tax_total, tax.id, tax.name))
+    proposal.total = sum((line.amount for line in proposal.lines), Decimal("0"))
+    if abs(proposal.total - invoice.total) > TOLERANCE:
+        issues.append(TOTAL_MISMATCH)
+
+    # Duplicate: same CFDI UUID, or same date and total, already in the vendor's bills.
+    if vendor is not None:
+        for bill in books.recent_bills(vendor.id, limit=DUPLICATE_LOOKBACK):
+            same_ref = bool(invoice.uuid) and bill.ref.upper() == invoice.uuid
+            same_amount = bill.txn_date == invoice.issue_date and bill.total == invoice.total
+            if same_ref or same_amount:
+                issues.append(POSSIBLE_DUPLICATE)
+                break
+
+    proposal.issues = list(dict.fromkeys(issues))  # keep order, drop repeats
+    proposal.status = "proposed" if not proposal.issues else "needs_review"
+    return proposal
