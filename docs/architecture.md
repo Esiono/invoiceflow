@@ -28,7 +28,7 @@ flowchart LR
 | `src/invoiceflow/validation/` | Pydantic schema + business rules (totals, RFC/EIN, dates) | M2 |
 | `infra/envs/dev/` | S3, EventBridge, Step Functions, Lambda, DynamoDB, IAM (one stack, ADR-0009) | M3 |
 | `src/invoiceflow/handlers/` | Lambda entry points (`extract`: claim, extract, validate, store) | M3 |
-| guardrails (in extraction/validation) | PII redaction, prompt-injection defenses + test set | M4 |
+| `src/invoiceflow/guardrails/` + extraction | Redaction, data-free errors, `contains_instructions` tripwire, injection eval set (ADR-0011) | M4 |
 | `src/invoiceflow/agent/` | Posting agent: tool loop, read-only QuickBooks tools, propose_bill | M5 |
 | `src/invoiceflow/approvals/` | Approval gate (task tokens, signed links) and executor | M6 |
 | `src/invoiceflow/audit/` | Hash-chained audit log + `verify-audit` | M6 |
@@ -41,7 +41,7 @@ flowchart LR
 | M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
 | M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Done 2026-12-07: Haiku 5.5 + Sonnet fallback (ADR-0008) |
 | M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | Done 2026-12-08: deployed, end-to-end run passed |
-| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | |
+| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | M4 code done (PR #6); M5 next |
 | M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |
 | M7 Ship pack | 2027-01-17 | **v1.0.0**: README, ADRs, video | |
 
