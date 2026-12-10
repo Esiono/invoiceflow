@@ -276,6 +276,21 @@ MX IVA goes to "IVA Acreditable" (an asset, credited against IVA owed); US sales
 replies, $0) and the agent eval have exact answers. The real sandbox plugs in behind the same
 interface.
 
+**D29. QuickBooks Online, tested in Intuit's free developer sandbox (ADR-0012).**
+- **Why QuickBooks Online:** the buyer in this project is a US company paying Mexican and US
+  vendors, and QuickBooks is the most common small-business accounting system in the US (exact
+  market-share figures vary a lot by source, so don't quote one). It has a public REST API for
+  bills, vendors and accounts.
+- **Why developer.intuit.com:** it's Intuit's official, and only, way to get a QuickBooks Online
+  test company. A developer account comes with a sandbox company with sample data, at no cost,
+  for development only. The sandbox uses the same API as production, with a different base URL.
+- **Rejected:** a paid QuickBooks subscription (costs money, and testing on a real company file
+  is the wrong habit); Xero (good API, but stronger outside the US); NetSuite (mid-market and
+  enterprise, no simple free sandbox); Mexican desktop systems such as CONTPAQi or Aspel (no
+  simple public cloud API to test against).
+- **Kept open:** the `Books` interface means another system (Xero, NetSuite) is a new client
+  class, not a rewrite.
+
 **D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
 - **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
   Details in §6.4.

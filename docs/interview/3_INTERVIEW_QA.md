@@ -628,6 +628,19 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > offline in seconds. The paid agent eval runs the real model against the same fake books, so the
 > answers are exact."
 
+**Q: Why QuickBooks, and why test in developer.intuit.com?**
+> "The customer in this scenario is a US company paying Mexican and US vendors, and QuickBooks is
+> the most common small-business accounting system in the US. Intuit's developer portal is the
+> official way to build on it: a free developer account comes with a sandbox company with sample
+> data, using the same API as production. So I test against the real API without touching anyone's
+> books or paying for a subscription. And because the agent talks to a `Books` interface, Xero or
+> NetSuite would be one new class, not a rewrite."
+
+**Q: Why not a Mexican accounting system?**
+> "The company that pays the bills here is in the US. Mexican systems like CONTPAQi and Aspel
+> matter for the seller's side, but they don't offer a simple public cloud API to test against.
+> The Mexican part of the problem, the CFDI, is handled at extraction."
+
 **Q: Can a malicious invoice hijack the agent?**
 > "Invoices with text aimed at an AI are flagged at extraction and never reach the agent. If one
 > slipped through, the agent still can't write, and every choice it makes is checked against the
