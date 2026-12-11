@@ -628,6 +628,18 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > offline in seconds. The paid agent eval runs the real model against the same fake books, so the
 > answers are exact."
 
+**Q: How well does the agent do, and what does it cost?**
+> "On 40 cases with known answers (known vendors, name variants, new kinds of purchase, unknown
+> vendors, duplicates, and lookalikes with the wrong tax ID) Haiku 5.5 got all 40 right with
+> zero unsafe proposals, at $0.00075 per invoice and about 3 seconds. With extraction, a whole
+> invoice costs about a seventh of a cent. The caveat is that I wrote the cases against small
+> books, so it's saturated; real books are the real test."
+
+**Q: What's an 'unsafe proposal' and why track it separately?**
+> "A bill marked ready to approve when it should have gone to review: a duplicate, an unknown or
+> lookalike vendor. Getting an account wrong is a correction; proposing a duplicate is paying
+> twice. So it gets its own number, and the target is zero."
+
 **Q: Why QuickBooks, and why test in developer.intuit.com?**
 > "The customer in this scenario is a US company paying Mexican and US vendors, and QuickBooks is
 > the most common small-business accounting system in the US. Intuit's developer portal is the

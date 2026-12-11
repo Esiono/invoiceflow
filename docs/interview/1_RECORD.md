@@ -304,6 +304,10 @@ interface.
 - **Plan:** in M6, each approval records the verified tax ID → vendor link in our own table.
 - **Also:** a model-supplied vendor ID goes into a query only if it's all digits.
 
+**D31. The agent runs on Haiku 5.5 (ADR-0012).**
+Agent eval: 40/40 fully correct, 0 unsafe proposals, $0.00075 per invoice. Sonnet stays a
+switch. Models that reject forced tool calls get `auto` plus one reminder per text reply.
+
 **D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
 - **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
   Details in §6.4.
@@ -522,7 +526,7 @@ that the new prompt didn't break normal extraction):
   alarms is a count, not a guarantee.
 - Eval spend now: $2.76 total.
 
-### 6.7 M5: agent eval (design; results pending)
+### 6.7 M5: agent eval
 - **Input:** extracted `Invoice` objects, not PDFs: extraction is measured separately, so this
   isolates the agent's judgment. 40 cases against fixed fake books (12 vendors, 3 past bills
   each).
@@ -533,6 +537,26 @@ that the new prompt didn't break normal extraction):
   invoice, turns, latency.
 - **Sanity tests ($0):** an ideal answer scores 100%; code alone sends every duplicate and
   lookalike to review even if the agent proposes them.
+
+**Run (2026-12-10), Haiku 5.5, 40 cases, $0.03:**
+
+| Metric | Haiku 5.5 |
+|---|---|
+| Fully correct (every kind) | **40/40 (100%)** |
+| Decision / vendor / accounts | 100% / 100% / 100% |
+| Unsafe proposals | **0** |
+| Cost per invoice | **$0.00075** |
+| Turns (mean) | 2.9 (it asks for several tools in one reply) |
+| Latency p50 | 3.1 s |
+
+- Sonnet 5.5 didn't run: every call returned HTTP 400, because it doesn't accept
+  `tool_choice: any` (STAR §7.11). Fixed; a short Sonnet check confirms the fix.
+- **Decision (D31):** the agent defaults to Haiku 5.5. It was perfect on this set, so Sonnet
+  can't do better here; Sonnet remains a switch.
+- **Cost of one invoice end to end:** extraction ~$0.0006 + agent ~$0.00075 ≈ **$0.0014** (plus
+  ~$0.00015 of AWS). Mexican invoices with XML skip the extraction call: ~$0.00075.
+- **Limit:** the cases are written by me against a small set of books; the eval is saturated.
+  Real books (hundreds of vendors, messy names) are the real test.
 
 ### 6.5 Cost math to know by heart
 - Cost per call = input tokens × input price + output tokens × output price (per million tokens).
@@ -670,6 +694,20 @@ it never belongs in git.
   check every layer. And design for provider changes. Because every LLM call goes through one wrapper with a
   provider parameter, changing the cloud path touched one function and a few lines of Terraform.
 
+### 7.11 The model that wouldn't be forced
+- **Situation:** the agent forces a tool call on every reply (`tool_choice: any`). The first
+  full eval ran Haiku and Sonnet.
+- **Task:** compare them.
+- **Action:** Haiku scored 40/40. Every Sonnet 5.5 call returned 400: it doesn't accept forced
+  tool choice. Also found my runner's stop-after-5-identical-errors rule never fired, because
+  each message had a different request ID. Fixed both: a list of tiers that accept forced tool
+  calls (in the one file that holds model facts); others get `auto` and a one-line reminder if
+  they answer in text; thinking blocks are sent back with their signature; errors are grouped
+  without the request ID.
+- **Result:** $0 wasted (rejected calls aren't billed), 3 new tests, Sonnet usable as a switch.
+- **Lesson:** model features differ by model, even in one family; keep that knowledge in one
+  place, and make the stop rule compare the error, not the whole message.
+
 ### 7.10 The tax ID QuickBooks won't show
 - **Situation:** the agent's key safety check compares the vendor's tax ID in the books with
   the one on the invoice. It worked on fake books.
@@ -730,7 +768,8 @@ it never belongs in git.
 - [x] M3: deploy, run try_pipeline, record the results
 - [ ] Merge PR #4, tag v0.1.0
 - [x] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
-- [ ] M5: agent eval on fake books (vendor, account, duplicate, review decisions; cost per invoice)
+- [x] M5: agent eval on fake books: Haiku 40/40, 0 unsafe, $0.00075/invoice
+- [ ] M5: Sonnet check after the tool_choice fix (10 cases)
 - [x] M5: QuickBooks sandbox connected (keys + refresh token in SSM; smoke read 26 vendors, 44 expense accounts)
 - [x] M5: QuickBooks reader behind `Books` (masked tax IDs, rotating refresh token)
 - [ ] Run `scripts/qbo_setup_accounts.py` once (creates the 2 tax accounts in the sandbox)
