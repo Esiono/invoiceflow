@@ -32,6 +32,11 @@ MODEL_IDS: dict[str, dict[str, str]] = {
     },
 }
 
+# Tiers that accept tool_choice "any" (every reply must be a tool call). Found 2026-12-10 in the
+# agent eval: Sonnet 5.5 rejects it with HTTP 400 ('type "tool" and "any" are not supported for
+# this model'), so callers use "auto" for it and handle a reply that has no tool call.
+FORCED_TOOL_CHOICE_TIERS = frozenset({"haiku", "haiku-4-5"})
+
 # stop_reason values returned normally. Everything else raises.
 NORMAL_STOP_REASONS = frozenset({"end_turn", "stop_sequence", "tool_use"})
 
@@ -97,6 +102,12 @@ def _block_dict(block: Any) -> dict[str, Any]:
         return {"type": "text", "text": block.text}
     if kind == "tool_use":
         return {"type": "tool_use", "id": block.id, "name": block.name, "input": block.input}
+    # Models that think before a tool call need their thinking sent back unchanged, signature
+    # included, or the next request is rejected.
+    if kind == "thinking":
+        return {"type": "thinking", "thinking": block.thinking, "signature": block.signature}
+    if kind == "redacted_thinking":
+        return {"type": "redacted_thinking", "data": block.data}
     return {"type": kind}
 
 
