@@ -54,3 +54,8 @@ variable "api_key_param" {
   type        = string
   default     = "/invoiceflow/dev/anthropic-api-key"
 }
+
+variable "approver_email" {
+  description = "Who receives approval emails (SES verifies it). Set in git-ignored terraform.tfvars."
+  type        = string
+}
