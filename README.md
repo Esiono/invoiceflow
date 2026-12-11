@@ -94,6 +94,7 @@ uv run python scripts/try_pipeline.py             # upload 3 files, print each r
 | `src/invoiceflow/evaluation/`, `evals/` | Synthetic US/MX generator, scoring, eval runner |
 | `src/invoiceflow/handlers/` | The Lambda: claim, extract, validate, store |
 | `infra/` | Terraform: state bucket and budget (`bootstrap`), the pipeline (`envs/dev`) |
+| `docs/` | Architecture, decision records (ADRs), per-milestone walkthroughs |
 
 ## How it was built
 Built with Claude Code as a coding agent. I set the requirements, made the architecture and
