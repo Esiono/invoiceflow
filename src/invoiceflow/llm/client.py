@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -32,6 +32,11 @@ MODEL_IDS: dict[str, dict[str, str]] = {
     },
 }
 
+# Tiers that accept tool_choice "any" (every reply must be a tool call). Found 2026-12-10 in the
+# agent eval: Sonnet 5.5 rejects it with HTTP 400 ('type "tool" and "any" are not supported for
+# this model'), so callers use "auto" for it and handle a reply that has no tool call.
+FORCED_TOOL_CHOICE_TIERS = frozenset({"haiku", "haiku-4-5"})
+
 # stop_reason values returned normally. Everything else raises.
 NORMAL_STOP_REASONS = frozenset({"end_turn", "stop_sequence", "tool_use"})
 
@@ -47,6 +52,9 @@ class LLMResult:
     cost_usd: Decimal
     latency_ms: int
     request_id: str | None
+    # The reply's blocks as plain dicts (text, tool_use). A tool loop sends them back as the
+    # assistant turn, so the model sees its own tool calls.
+    content: list[dict[str, Any]] = field(default_factory=list)
 
 
 class LLMError(Exception):
@@ -85,6 +93,22 @@ def usage_from_sdk(usage: Any) -> TokenUsage:
         cache_write_1h_tokens=write_1h,
         cache_read_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
     )
+
+
+def _block_dict(block: Any) -> dict[str, Any]:
+    """SDK block -> dict the API accepts back. Only the block types this project uses."""
+    kind = getattr(block, "type", None)
+    if kind == "text":
+        return {"type": "text", "text": block.text}
+    if kind == "tool_use":
+        return {"type": "tool_use", "id": block.id, "name": block.name, "input": block.input}
+    # Models that think before a tool call need their thinking sent back unchanged, signature
+    # included, or the next request is rejected.
+    if kind == "thinking":
+        return {"type": "thinking", "thinking": block.thinking, "signature": block.signature}
+    if kind == "redacted_thinking":
+        return {"type": "redacted_thinking", "data": block.data}
+    return {"type": kind}
 
 
 def make_client(
@@ -146,6 +170,7 @@ def complete(
         cost_usd=cost_usd(tier, usage),
         latency_ms=latency_ms,
         request_id=getattr(message, "_request_id", None),
+        content=[_block_dict(b) for b in message.content],
     )
 
     if message.stop_reason in NORMAL_STOP_REASONS:

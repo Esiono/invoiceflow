@@ -17,4 +17,8 @@ locals {
   name         = "invoiceflow-dev"
   account_id   = data.aws_caller_identity.current.account_id
   inbox_prefix = "inbox/"
+
+  # Built from known values, not read from the Lambda resource: a policy that reads the Lambda
+  # is "known after apply" whenever the code changes, so every deploy showed a fake change.
+  extract_function_arn = "arn:aws:lambda:${var.region}:${local.account_id}:function:${local.name}-extract"
 }

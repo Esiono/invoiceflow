@@ -41,7 +41,7 @@ flowchart LR
 | M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
 | M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Done 2026-12-07: Haiku 5.5 + Sonnet fallback (ADR-0008) |
 | M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | Done 2026-12-08: deployed, end-to-end run passed |
-| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | M4 code done (PR #6); M5 next |
+| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | Done 2026-12-10: M4 deployed; M5 agent 40/40 on its eval (ADR-0011, ADR-0012) |
 | M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |
 | M7 Ship pack | 2027-01-17 | **v1.0.0**: README, ADRs, video | |
 
