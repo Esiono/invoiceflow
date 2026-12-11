@@ -156,8 +156,8 @@ data "aws_iam_policy_document" "workflow" {
   statement {
     actions = ["lambda:InvokeFunction"]
     resources = [
-      aws_lambda_function.extract.arn,
-      "${aws_lambda_function.extract.arn}:*",
+      local.extract_function_arn,
+      "${local.extract_function_arn}:*",
     ]
   }
 }

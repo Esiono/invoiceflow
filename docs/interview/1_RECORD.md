@@ -116,8 +116,8 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | M1 Eval set + baseline | `Invoice` schema, CFDI parser, synthetic generator (3 layouts + scanned copies), regex baseline, scoring, runner | Done |
 | M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
 | M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; claim-then-process (ADR-0009); Claude API while Bedrock blocks 5.x (ADR-0010) | Done 2026-12-08: deployed (18 resources), end-to-end run passed (XML $0, PDF $0.00049) |
-| M4 Guardrails | Injection eval set (40 invoices, 8 attacks), `contains_instructions` tripwire → review, data-free errors + redaction (ADR-0011) | Code done 2026-12-09 (PR #6); paid injection run pending |
-| M5 | Posting agent with read-only tools | Jan 5 |
+| M4 Guardrails | Injection eval set (40 invoices, 8 attacks), `contains_instructions` tripwire → review, data-free errors + redaction (ADR-0011) | Done 2026-12-10: 100% correct, 40/40 flagged, 0/160 false flags; deployed |
+| M5 Posting agent | Read-only tools, forced tool loop, code-checked proposals (ADR-0012); QuickBooks sandbox reader; agent eval | Done 2026-12-10: Haiku 40/40, 0 unsafe, $0.00075/invoice; runs locally, pipeline wiring in M6 |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
 | M7 | v1.0.0: README, video, interview pack | Jan 17 |
 
@@ -255,6 +255,58 @@ the Lambda.
 Step Functions keeps error messages in its run history for 90 days, and library messages can
 quote invoice values. So the workflow sees `ProcessingError("ValueError")`, and the log gets a
 redacted detail.
+
+**D26. The posting agent can only read; code checks its proposal (ADR-0012).**
+- Tools: search vendors, list expense accounts, read a vendor's recent bills, and
+  `propose_bill` to hand in the answer. Nothing can write; writing is M6, after approval.
+- `tool_choice: any` makes every reply a tool call, with a 6-turn limit: the loop ends through
+  `propose_bill` or the limit, never loose text.
+- Code turns the answer into `proposed` only if: the vendor exists and its tax ID matches the
+  invoice; every account is an expense account; the lines add up; and no earlier bill has the
+  same UUID or the same date and total. Otherwise `needs_review`, with the reasons.
+- **Rejected:** letting the agent write (a wrong vendor becomes a real payable); rules only
+  (break on name variants and new vendors); pasting every vendor into the prompt (doesn't scale).
+
+**D27. The tax line is a rule, so code adds it (ADR-0012).**
+MX IVA goes to "IVA Acreditable" (an asset, credited against IVA owed); US sales tax goes to
+"Sales Tax Paid" (an expense). The model never chooses it.
+
+**D28. Build the agent against fake books first (ADR-0012).**
+`FakeBooks` has the same interface the QuickBooks client will, so the tests (scripted Claude
+replies, $0) and the agent eval have exact answers. The real sandbox plugs in behind the same
+interface.
+
+**D29. QuickBooks Online, tested in Intuit's free developer sandbox (ADR-0012).**
+- **Why QuickBooks Online:** the buyer in this project is a US company paying Mexican and US
+  vendors, and QuickBooks is the most common small-business accounting system in the US (exact
+  market-share figures vary a lot by source, so don't quote one). It has a public REST API for
+  bills, vendors and accounts.
+- **Why developer.intuit.com:** it's Intuit's official, and only, way to get a QuickBooks Online
+  test company. A developer account comes with a sandbox company with sample data, at no cost,
+  for development only. The sandbox uses the same API as production, with a different base URL.
+- **Rejected:** a paid QuickBooks subscription (costs money, and testing on a real company file
+  is the wrong habit); Xero (good API, but stronger outside the US); NetSuite (mid-market and
+  enterprise, no simple free sandbox); Mexican desktop systems such as CONTPAQi or Aspel (no
+  simple public cloud API to test against).
+- **Set up (2026-12-10):** sandbox "Sandbox Company US eda1" (QuickBooks Online Plus, US),
+  Company ID 9341458877179775; app "InvoiceFlow" with the Accounting scope only (no Payments).
+  Client ID and Secret go to SSM under `/invoiceflow/dev/qbo/` with `scripts/store_qbo_keys.sh`.
+- **Note:** Intuit's Accounting scope is read *and* write; there's no read-only scope. So
+  "read-only" is enforced by our code (the `Books` interface has no write method), and in M6 by
+  giving write access only to the executor.
+- **Kept open:** the `Books` interface means another system (Xero, NetSuite) is a new client
+  class, not a rewrite.
+
+**D30. QuickBooks masks vendor tax IDs: match in memory, and say when it can't verify (ADR-0012).**
+- **Found:** connecting the sandbox, the API can't filter by tax ID and returns it masked.
+- **Choice:** load vendors once and match in memory; compare the visible tail of a masked tax ID;
+  if there's no usable tax ID, flag `VENDOR_TAX_ID_UNVERIFIED` and send it to a human.
+- **Plan:** in M6, each approval records the verified tax ID → vendor link in our own table.
+- **Also:** a model-supplied vendor ID goes into a query only if it's all digits.
+
+**D31. The agent runs on Haiku 5.5 (ADR-0012).**
+Agent eval: 40/40 fully correct, 0 unsafe proposals, $0.00075 per invoice. Sonnet stays a
+switch. Models that reject forced tool calls get `auto` plus one reminder per text reply.
 
 **D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
 - **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
@@ -474,6 +526,48 @@ that the new prompt didn't break normal extraction):
   alarms is a count, not a guarantee.
 - Eval spend now: $2.76 total.
 
+### 6.7 M5: agent eval
+- **Input:** extracted `Invoice` objects, not PDFs: extraction is measured separately, so this
+  isolates the agent's judgment. 40 cases against fixed fake books (12 vendors, 3 past bills
+  each).
+- **Kinds:** known (12), name variant (8), new kind of purchase (4), unknown vendor (6),
+  duplicate (6), lookalike name with another tax ID (4).
+- **Scores:** decision (propose vs review), vendor, account per line, fully correct; plus the
+  safety number: *unsafe proposals* (proposed when it should have gone to review). Cost per
+  invoice, turns, latency.
+- **Sanity tests ($0):** an ideal answer scores 100%; code alone sends every duplicate and
+  lookalike to review even if the agent proposes them.
+
+**Run (2026-12-10), Haiku 5.5, 40 cases, $0.03:**
+
+| Metric | Haiku 5.5 |
+|---|---|
+| Fully correct (every kind) | **40/40 (100%)** |
+| Decision / vendor / accounts | 100% / 100% / 100% |
+| Unsafe proposals | **0** |
+| Cost per invoice | **$0.00075** |
+| Turns (mean) | 2.9 (it asks for several tools in one reply) |
+| Latency p50 | 3.1 s |
+
+- Sonnet 5.5's first run failed: every call returned HTTP 400, because it doesn't accept
+  `tool_choice: any` (STAR §7.11). After the fix, on the first 10 cases ($0.16):
+
+| First 10 cases | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| Fully correct | 10/10 | 9/10 |
+| Unsafe proposals | 0 | 0 |
+| Cost per invoice | $0.00075 | $0.01553 (~21×) |
+| Latency p50 | 3.1 s | 4.1 s |
+
+- Sonnet's miss (known-08, CloudStack Software) was over-caution: right vendor and account,
+  but it chose review. Safe, but it costs a human a look. Not worth 21× the price here.
+- **Decision (D31):** the agent defaults to Haiku 5.5. It was perfect on this set, so Sonnet
+  can't do better here; Sonnet remains a switch.
+- **Cost of one invoice end to end:** extraction ~$0.0006 + agent ~$0.00075 ≈ **$0.0014** (plus
+  ~$0.00015 of AWS). Mexican invoices with XML skip the extraction call: ~$0.00075.
+- **Limit:** the cases are written by me against a small set of books; the eval is saturated.
+  Real books (hundreds of vendors, messy names) are the real test.
+
 ### 6.5 Cost math to know by heart
 - Cost per call = input tokens × input price + output tokens × output price (per million tokens).
 - Haiku 5.5: $0.10 / $0.50 per MTok (higher rates if the prompt exceeds 100k tokens).
@@ -610,6 +704,32 @@ it never belongs in git.
   check every layer. And design for provider changes. Because every LLM call goes through one wrapper with a
   provider parameter, changing the cloud path touched one function and a few lines of Terraform.
 
+### 7.11 The model that wouldn't be forced
+- **Situation:** the agent forces a tool call on every reply (`tool_choice: any`). The first
+  full eval ran Haiku and Sonnet.
+- **Task:** compare them.
+- **Action:** Haiku scored 40/40. Every Sonnet 5.5 call returned 400: it doesn't accept forced
+  tool choice. Also found my runner's stop-after-5-identical-errors rule never fired, because
+  each message had a different request ID. Fixed both: a list of tiers that accept forced tool
+  calls (in the one file that holds model facts); others get `auto` and a one-line reminder if
+  they answer in text; thinking blocks are sent back with their signature; errors are grouped
+  without the request ID.
+- **Result:** $0 wasted (rejected calls aren't billed), 3 new tests, Sonnet usable as a switch.
+- **Lesson:** model features differ by model, even in one family; keep that knowledge in one
+  place, and make the stop rule compare the error, not the whole message.
+
+### 7.10 The tax ID QuickBooks won't show
+- **Situation:** the agent's key safety check compares the vendor's tax ID in the books with
+  the one on the invoice. It worked on fake books.
+- **Task:** make it work on real QuickBooks.
+- **Action:** checked Intuit's API before building the reader: tax IDs can't be queried and come
+  back masked. Changed the check to compare the visible tail, added an explicit "unverified"
+  outcome that sends the bill to a human, and planned an approval-built vendor map for M6.
+- **Result:** the check never silently passes on a name alone. 18 new tests cover masking,
+  token rotation and query safety.
+- **Lesson:** a check that can't run must say so; a fake that's more generous than the real
+  system hides that.
+
 ### 7.9 The leak nobody would have seen
 - **Situation:** while adding personal-data protection, I traced where an error message goes after
   the Lambda raises it.
@@ -658,6 +778,12 @@ it never belongs in git.
 - [x] M3: deploy, run try_pipeline, record the results
 - [ ] Merge PR #4, tag v0.1.0
 - [x] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
+- [x] M5: agent eval on fake books: Haiku 40/40, 0 unsafe, $0.00075/invoice
+- [x] M5: Sonnet check after the fix: 9/10 (one over-cautious review), 0 unsafe, ~21× Haiku's cost
+- [ ] M6: wire the agent into the AWS pipeline (extract → propose → approval → write)
+- [x] M5: QuickBooks sandbox connected (keys + refresh token in SSM; smoke read 26 vendors, 44 expense accounts)
+- [x] M5: QuickBooks reader behind `Books` (masked tax IDs, rotating refresh token)
+- [ ] Run `scripts/qbo_setup_accounts.py` once (creates the 2 tax accounts in the sandbox)
 - [ ] Inspect the one wrong US issue date from the 2026-12-10 clean re-check (evals/results)
 - [ ] Bedrock: check the Haiku 5.5 quota now and then (declined for account history); switch with `llm_provider = "bedrock"` when it's non-zero
 - [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)

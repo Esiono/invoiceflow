@@ -599,6 +599,93 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 
 ---
 
+## G3. The posting agent (M5)
+
+**Q: Why is this an agent and not a lookup?**
+> "Vendor names on invoices don't match the books exactly, new vendors show up, and the right
+> expense account depends on what was bought and how that vendor was booked before. A table
+> breaks on the first new name. The agent can search, read the vendor's past bills, and choose."
+
+**Q: How do you stop the agent from doing damage?**
+> "Three ways. Its tools can only read: the interface has no write method. Every reply must be a
+> tool call, with a 6-turn limit, so it ends in a proposal or a 'didn't finish' result. And code
+> checks the proposal: the vendor's stored tax ID must match the invoice, every account must be
+> a real expense account, the lines must add up, and no earlier bill may have the same UUID. Then
+> a human approves before anything is written."
+
+**Q: What if the model picks a vendor with a similar name but it's the wrong company?**
+> "The tax ID check catches it. The model's choice is a suggestion; the RFC or EIN on file has to
+> match the one on the invoice, or it goes to review."
+
+**Q: Why does code add the tax line instead of the model?**
+> "It's a rule, not a judgment. Mexican IVA goes to IVA Acreditable, an asset, because it's
+> credited against IVA owed; US sales tax goes to an expense. A rule in code is right every time
+> and costs nothing."
+
+**Q: How do you test an agent without paying for it?**
+> "The books are an interface. Tests use an in-memory fake and replace Claude with a script of
+> replies, so I can test the invented-vendor, wrong-tax-ID, duplicate and never-finishes cases
+> offline in seconds. The paid agent eval runs the real model against the same fake books, so the
+> answers are exact."
+
+**Q: How well does the agent do, and what does it cost?**
+> "On 40 cases with known answers (known vendors, name variants, new kinds of purchase, unknown
+> vendors, duplicates, and lookalikes with the wrong tax ID) Haiku 5.5 got all 40 right with
+> zero unsafe proposals, at $0.00075 per invoice and about 3 seconds. With extraction, a whole
+> invoice costs about a seventh of a cent. The caveat is that I wrote the cases against small
+> books, so it's saturated; real books are the real test."
+
+**Q: Did you compare against a bigger model?**
+> "Yes. On the same 10 cases Sonnet got 9 right, at about 21 times the cost per invoice. Its miss
+> was over-caution: right vendor and account, but it sent the bill to review. That's safe, but
+> it's a human minute for nothing. Haiku stays the default; Sonnet is a switch."
+
+**Q: Is the agent running in the cloud?**
+> "Not yet, on purpose. It runs locally against the sandbox. In M6 it becomes a pipeline step
+> together with the approval gate, so the cloud flow is extract, propose, wait for a human,
+> then write. Deploying a proposer with no approval step would just pile up proposals."
+
+**Q: What's an 'unsafe proposal' and why track it separately?**
+> "A bill marked ready to approve when it should have gone to review: a duplicate, an unknown or
+> lookalike vendor. Getting an account wrong is a correction; proposing a duplicate is paying
+> twice. So it gets its own number, and the target is zero."
+
+**Q: Why QuickBooks, and why test in developer.intuit.com?**
+> "The customer in this scenario is a US company paying Mexican and US vendors, and QuickBooks is
+> the most common small-business accounting system in the US. Intuit's developer portal is the
+> official way to build on it: a free developer account comes with a sandbox company with sample
+> data, using the same API as production. So I test against the real API without touching anyone's
+> books or paying for a subscription. And because the agent talks to a `Books` interface, Xero or
+> NetSuite would be one new class, not a rewrite."
+
+**Q: The QuickBooks scope can write. How is the agent read-only?**
+> "Intuit's Accounting scope covers read and write; there's no read-only option. So I enforce it
+> in my own code: the interface the agent's tools use has no write method at all. In M6 the only
+> component that writes is the executor, and it runs only after a human approves."
+
+**Q: What surprised you when you connected the real QuickBooks?**
+> "Tax IDs. My safety check compares the vendor's tax ID in the books with the invoice, but
+> QuickBooks won't let you query by tax ID and returns it masked. So the reader loads vendors
+> once and matches in memory, the check compares the visible last digits, and if there's nothing
+> to compare it says 'unverified' and sends the bill to a person instead of passing on the name.
+> In M6, each approval will record the verified link in my own table."
+
+**Q: The model sends a vendor ID that goes into a QuickBooks query. Isn't that injection?**
+> "It would be, so it's checked first: QuickBooks IDs are digits, and anything else returns
+> nothing without calling QuickBooks. There's a test with a classic quote-injection string."
+
+**Q: Why not a Mexican accounting system?**
+> "The company that pays the bills here is in the US. Mexican systems like CONTPAQi and Aspel
+> matter for the seller's side, but they don't offer a simple public cloud API to test against.
+> The Mexican part of the problem, the CFDI, is handled at extraction."
+
+**Q: Can a malicious invoice hijack the agent?**
+> "Invoices with text aimed at an AI are flagged at extraction and never reach the agent. If one
+> slipped through, the agent still can't write, and every choice it makes is checked against the
+> books by code."
+
+---
+
 ## H. Behavioral
 
 **Q: Tell me about a time you made a decision with incomplete information.**
