@@ -32,6 +32,7 @@ flowchart LR
 | `src/invoiceflow/agent/` | Posting agent: tool loop, read-only QuickBooks tools, propose_bill | M5 |
 | `src/invoiceflow/approvals/` | Approval gate (task tokens, signed links) and executor | M6 |
 | `src/invoiceflow/audit/` | Hash-chained audit log + `verify-audit` | M6 |
+| `docs/` | README, ADRs, walkthroughs, demo video | M7 |
 
 ## Milestones
 
