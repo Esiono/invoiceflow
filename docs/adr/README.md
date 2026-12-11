@@ -14,6 +14,7 @@
 | [0010](0010-claude-api-while-bedrock-blocks-claude-5.md) | Lambda calls the Claude API while Bedrock blocks Claude 5.x; Bedrock stays a switch | Accepted |
 | [0011](0011-guardrails-injection-and-pii.md) | Guardrails: prompt-injection test set, model-reported tripwire, data-free errors | Accepted |
 | [0012](0012-posting-agent-read-only-tools.md) | Posting agent: read-only tools, forced tool loop, code checks every proposal | Accepted |
+| [0013](0013-approval-by-email-and-safe-writes.md) | Approval by email (signed links, POST to act), one idempotent writer, vendor map, audit chain | Accepted |
 
 Planned: Step Functions Standard vs SQS chain; agent proposes / executor writes; Claude API for
 batch and server tools; Secrets Manager for QuickBooks tokens.
