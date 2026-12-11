@@ -53,6 +53,21 @@ Anything else is `needs_review` with the issue codes, so a reviewer sees why.
 - Tests script Claude's replies, so they run for $0 with the same result every time.
 - The agent eval will use the fake books too, so its answer key is exact.
 
+### 6. QuickBooks reader: match vendors in memory; treat masked tax IDs honestly
+Found while connecting the sandbox (2026-12-10): QuickBooks can't be queried by tax ID, and the
+API returns vendor tax IDs masked (only the last characters visible); many vendors have none.
+- `QuickBooksBooks` loads active vendors and accounts once per run and matches in memory.
+- The tax-ID check compares the visible tail (at least 4 characters). If the books hold no
+  usable tax ID, the proposal gets `VENDOR_TAX_ID_UNVERIFIED` and goes to a human: the match
+  rests on the name alone.
+- Planned (M6): when a human approves a bill, record the verified tax ID → vendor link in our
+  own table, so the next invoice from that vendor is verified without QuickBooks' help.
+- The model's vendor ID is used in a query only if it's all digits (QuickBooks IDs are), so
+  model text never becomes query text.
+- The refresh token rotates: a new one is saved to SSM as soon as Intuit returns it.
+- The CFDI UUID (36 characters) doesn't fit a bill's DocNumber (21), so it goes in PrivateNote;
+  the duplicate check reads it from there.
+
 ## Options rejected
 - **Let the agent write directly.** A wrong vendor or a planted instruction becomes a real
   payable. Rejected: that is the main risk this design removes.
