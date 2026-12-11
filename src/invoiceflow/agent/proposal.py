@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from invoiceflow.agent.books import Books, normalize_tax_id
+from invoiceflow.agent.books import Books, tax_id_match
 from invoiceflow.extraction.schema import Invoice
 
 TOLERANCE = Decimal("0.01")
@@ -23,6 +23,9 @@ AGENT_DID_NOT_FINISH = "AGENT_DID_NOT_FINISH"
 BAD_PROPOSAL = "BAD_PROPOSAL"
 VENDOR_NOT_FOUND = "VENDOR_NOT_FOUND"
 VENDOR_TAX_ID_MISMATCH = "VENDOR_TAX_ID_MISMATCH"
+# The books hold no usable tax ID for the vendor (QuickBooks masks them; many are blank), so
+# the match rests on the name alone: a human confirms it.
+VENDOR_TAX_ID_UNVERIFIED = "VENDOR_TAX_ID_UNVERIFIED"
 ACCOUNT_NOT_EXPENSE = "ACCOUNT_NOT_EXPENSE"
 LINES_DONT_MATCH_SUBTOTAL = "LINES_DONT_MATCH_SUBTOTAL"
 TOTAL_MISMATCH = "TOTAL_MISMATCH"
@@ -84,16 +87,18 @@ def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Pr
     if answer.get("decision") != "propose":
         issues.append(AGENT_ASKED_REVIEW)
 
-    # Vendor: must exist, and its stored tax ID must be the invoice issuer's.
+    # Vendor: must exist, and its stored tax ID must be the invoice issuer's (or end the same
+    # way, when the books show it masked).
     vendor = books.get_vendor(str(answer.get("vendor_id", "")))
     if vendor is None:
         issues.append(VENDOR_NOT_FOUND)
     else:
         proposal.vendor_id, proposal.vendor_name = vendor.id, vendor.name
-        if vendor.tax_id and normalize_tax_id(vendor.tax_id) != normalize_tax_id(
-            invoice.issuer_tax_id
-        ):
+        match = tax_id_match(vendor.tax_id, invoice.issuer_tax_id)
+        if match is False:
             issues.append(VENDOR_TAX_ID_MISMATCH)
+        elif match is None:
+            issues.append(VENDOR_TAX_ID_UNVERIFIED)
 
     # Expense lines: every account must be a real expense account; amounts must parse.
     expense_ids = {a.id for a in books.expense_accounts()}

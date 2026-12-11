@@ -8,6 +8,7 @@ through a separate executor.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -52,7 +53,38 @@ class Books(Protocol):
 
 
 def normalize_tax_id(tax_id: str) -> str:
-    return tax_id.replace(" ", "").upper()
+    return tax_id.replace(" ", "").replace("-", "").upper()
+
+
+# QuickBooks returns vendor tax IDs masked (e.g. "XXXXX6789") and can't be queried by them.
+_MASK = re.compile(r"^[X*•]{3,}")
+MIN_VISIBLE = 4  # a masked ID is compared on its visible tail, and only if it shows this many
+
+
+def tax_id_match(stored: str, given: str) -> bool | None:
+    """True/False if the stored tax ID can be compared with the given one; None if it can't
+    (nothing stored, or too little visible)."""
+    stored_n, given_n = normalize_tax_id(stored), normalize_tax_id(given)
+    if not stored_n or not given_n:
+        return None
+    mask = _MASK.match(stored_n)
+    if mask is None:
+        return stored_n == given_n
+    visible = stored_n[mask.end() :]
+    if len(visible) < MIN_VISIBLE:
+        return None
+    return given_n.endswith(visible)
+
+
+def match_vendors(vendors: list[Vendor], query: str, limit: int = 10) -> list[Vendor]:
+    """Vendors whose tax ID matches the query, or whose normalized name contains it."""
+    q_name = normalize_name(query)
+    hits = []
+    for v in vendors:
+        name = normalize_name(v.name)
+        if tax_id_match(v.tax_id, query) or (q_name and (q_name in name or name in q_name)):
+            hits.append(v)
+    return hits[:limit]
 
 
 def normalize_name(name: str) -> str:
