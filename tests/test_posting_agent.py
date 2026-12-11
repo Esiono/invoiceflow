@@ -211,3 +211,31 @@ def test_vendor_without_usable_tax_id_goes_to_review():
     result = PostingAgent(client=client, provider="anthropic", books=b).propose(invoice())
     assert P.VENDOR_TAX_ID_UNVERIFIED in result.issues
     assert result.status == "needs_review"
+
+
+def text_reply(text):
+    return NS(
+        content=[NS(type="text", text=text)],
+        stop_reason="end_turn",
+        model="claude-sonnet-5-5",
+        usage=NS(input_tokens=1000, output_tokens=100, cache_creation=None),
+        _request_id="req",
+    )
+
+
+def test_sonnet_uses_auto_and_a_text_reply_gets_a_reminder():
+    script = [text_reply("I think the vendor is Acme."), *happy_script()]
+    client = ScriptedClient(script)
+    agent = PostingAgent(client=client, provider="anthropic", books=books(), tier="sonnet")
+    result = agent.propose(invoice())
+    assert client.calls[0]["tool_choice"] == {"type": "auto"}
+    assert (
+        client.calls[1]["messages"][-1]["content"]
+        == "Use the tools. Finish by calling propose_bill."
+    )
+    assert result.status == "proposed" and result.turns == 5
+
+
+def test_haiku_is_forced_to_call_a_tool():
+    _, client = run(happy_script())
+    assert all(c["tool_choice"] == {"type": "any"} for c in client.calls)

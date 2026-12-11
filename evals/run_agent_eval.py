@@ -56,7 +56,9 @@ def run_tier(tier: str, cases: list[AgentCase], books, provider: str, workers: i
             try:
                 case, proposal, ms = f.result()
             except Exception as exc:  # e.g. no credit, auth: counted, and stops the run
-                errors[f"{type(exc).__name__}: {str(exc)[:200]}"] += 1
+                # Drop the request ID, or identical errors never count as the same one.
+                message = str(exc).split(", 'request_id'")[0]
+                errors[f"{type(exc).__name__}: {message[:200]}"] += 1
                 if max(errors.values()) >= STOP_AFTER_SAME_ERROR:
                     for other in futures:
                         other.cancel()

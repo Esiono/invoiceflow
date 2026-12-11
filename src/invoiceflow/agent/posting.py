@@ -5,7 +5,8 @@ How it runs (a tool loop):
      (search_vendors, list_expense_accounts, recent_bills); the fourth, propose_bill, is how
      it hands in its answer.
   2. tool_choice "any" makes every reply a tool call, so the loop ends only through
-     propose_bill or the turn limit, never with loose text.
+     propose_bill or the turn limit, never with loose text. Models that reject "any"
+     (Sonnet 5.5) get "auto"; a reply with no tool call gets one reminder, and still costs a turn.
   3. Code runs each read tool and sends the result back; when propose_bill arrives, code
      checks it (proposal.py) and the loop stops.
 
@@ -25,7 +26,7 @@ from typing import Any
 from invoiceflow.agent.books import Books
 from invoiceflow.agent.proposal import AGENT_DID_NOT_FINISH, Proposal, build_proposal
 from invoiceflow.extraction.schema import Invoice
-from invoiceflow.llm.client import LLMError, Provider, complete
+from invoiceflow.llm.client import FORCED_TOOL_CHOICE_TIERS, LLMError, Provider, complete
 
 SYSTEM_PROMPT = """You prepare a vendor bill for QuickBooks from one extracted invoice. The \
 buyer (receiver) is our company; the issuer is the vendor we must pay.
@@ -98,6 +99,9 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+NUDGE = "Use the tools. Finish by calling propose_bill."
+
+
 def run_tool(books: Books, name: str, args: dict[str, Any]) -> tuple[str, bool]:
     """Run one read tool -> (JSON text for the model, is_error)."""
     if name == "search_vendors":
@@ -150,6 +154,8 @@ class PostingAgent:
             p.cost_usd, p.model, p.turns, p.tool_calls = cost, model, turns, calls
             return p
 
+        forced = self.tier in FORCED_TOOL_CHOICE_TIERS
+        tool_choice = {"type": "any"} if forced else {"type": "auto"}
         for turn in range(1, self.max_turns + 1):
             try:
                 r = complete(
@@ -160,7 +166,7 @@ class PostingAgent:
                     messages=messages,
                     max_tokens=self.max_tokens,
                     tools=TOOLS,
-                    tool_choice={"type": "any"},
+                    tool_choice=tool_choice,
                 )
             except LLMError as exc:  # refusal, truncation: still paid for, goes to a human
                 cost += exc.result.cost_usd
@@ -168,7 +174,8 @@ class PostingAgent:
                 return finish(Proposal("needs_review", issues=[type(exc).__name__]), turn)
             cost += r.cost_usd
             model = r.model
-            messages.append({"role": "assistant", "content": r.content})
+            if r.content:
+                messages.append({"role": "assistant", "content": r.content})
 
             uses = [b for b in r.content if b.get("type") == "tool_use"]
             calls.extend(b["name"] for b in uses)
@@ -187,8 +194,9 @@ class PostingAgent:
                         "is_error": is_error,
                     }
                 )
-            if not results:  # cannot happen with tool_choice "any"; stop rather than loop
-                break
+            if not results:  # only possible with "auto": the model answered in text
+                messages.append({"role": "user", "content": NUDGE})
+                continue
             messages.append({"role": "user", "content": results})
 
         return finish(Proposal("needs_review", issues=[AGENT_DID_NOT_FINISH]), self.max_turns)

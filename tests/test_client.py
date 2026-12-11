@@ -102,3 +102,16 @@ def test_content_blocks_are_returned_as_dicts_for_tool_loops():
         {"type": "text", "text": "Looking up the vendor."},
         {"type": "tool_use", "id": "toolu_1", "name": "search_vendors", "input": {"query": "ACME"}},
     ]
+
+
+def test_thinking_blocks_are_kept_with_their_signature():
+    msg = make_message(stop_reason="tool_use")
+    msg.content = [
+        NS(type="thinking", thinking="Check the vendor first.", signature="sig"),
+        NS(type="redacted_thinking", data="opaque"),
+    ]
+    result = call(FakeClient(msg))
+    assert result.content == [
+        {"type": "thinking", "thinking": "Check the vendor first.", "signature": "sig"},
+        {"type": "redacted_thinking", "data": "opaque"},
+    ]
