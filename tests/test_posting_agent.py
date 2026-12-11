@@ -1,0 +1,241 @@
+"""Posting agent tests with a scripted fake Claude: no network, no cost, same result every run."""
+
+import copy
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace as NS
+
+from invoiceflow.agent import proposal as P
+from invoiceflow.agent.books import Bill, FakeBooks, Vendor, normalize_name
+from invoiceflow.agent.posting import PostingAgent, run_tool
+from invoiceflow.extraction.schema import Invoice, LineItem
+
+UUID = "6F1A2B3C-4D5E-4F60-8A9B-0C1D2E3F4A5B"
+
+
+def invoice(**overrides):
+    data = dict(
+        country="MX",
+        uuid=UUID,
+        issuer_tax_id="ACM010203AB1",
+        issuer_name="ACME LOGISTICA, S.A. DE C.V.",
+        receiver_tax_id="XEXX010101000",
+        receiver_name="Border Imports LLC",
+        issue_date=date(2026, 12, 1),
+        currency="MXN",
+        subtotal=Decimal("1000.00"),
+        tax_total=Decimal("160.00"),
+        total=Decimal("1160.00"),
+        line_items=[
+            LineItem(
+                description="Flete Tijuana-Otay",
+                quantity=Decimal("1"),
+                unit_price=Decimal("1000.00"),
+                amount=Decimal("1000.00"),
+            )
+        ],
+    )
+    data.update(overrides)
+    return Invoice(**data)
+
+
+def books(bills=()):
+    return FakeBooks(
+        vendors=[
+            Vendor("V1", "Acme Logistica", "ACM010203AB1", "MX"),
+            Vendor("V2", "Office Depot", "12-3456789", "US"),
+        ],
+        bills=list(bills),
+    )
+
+
+def tool_use(name, args, id_):
+    return NS(type="tool_use", id=id_, name=name, input=args)
+
+
+def reply(*blocks):
+    return NS(
+        content=list(blocks),
+        stop_reason="tool_use",
+        model="claude-haiku-5-5",
+        usage=NS(input_tokens=1000, output_tokens=100, cache_creation=None),
+        _request_id="req",
+    )
+
+
+class ScriptedClient:
+    """Returns the scripted replies in order and records every request."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = []
+        self.messages = self
+
+    def create(self, **kwargs):
+        self.calls.append(copy.deepcopy(kwargs))  # the request as sent; the list grows later
+        return self.replies.pop(0)
+
+
+def propose(vendor_id="V1", account_id="62", amount="1000.00", decision="propose"):
+    lines = [{"description": "Flete Tijuana-Otay", "amount": amount, "account_id": account_id}]
+    args = {"decision": decision, "vendor_id": vendor_id, "lines": lines, "reason": "test"}
+    return reply(tool_use("propose_bill", args, "t9"))
+
+
+def happy_script(final=None):
+    return [
+        reply(tool_use("search_vendors", {"query": "ACM010203AB1"}, "t1")),
+        reply(tool_use("recent_bills", {"vendor_id": "V1"}, "t2")),
+        reply(tool_use("list_expense_accounts", {}, "t3")),
+        final or propose(),
+    ]
+
+
+def run(script, bills=(), **inv):
+    client = ScriptedClient(script)
+    agent = PostingAgent(client=client, provider="anthropic", books=books(bills))
+    return agent.propose(invoice(**inv)), client
+
+
+def test_happy_path_proposes_bill_with_tax_line_added_by_code():
+    result, client = run(happy_script())
+    assert result.status == "proposed", result.issues
+    assert result.vendor_name == "Acme Logistica"
+    assert [line.account_name for line in result.lines] == ["Freight & Shipping", "IVA Acreditable"]
+    assert result.total == Decimal("1160.00")
+    assert result.turns == 4
+    assert result.tool_calls == [
+        "search_vendors",
+        "recent_bills",
+        "list_expense_accounts",
+        "propose_bill",
+    ]
+    assert result.cost_usd > 0 and len(client.calls) == 4
+
+
+def test_tool_results_go_back_with_matching_ids_and_every_reply_must_be_a_tool():
+    _, client = run(happy_script())
+    second = client.calls[1]
+    assert second["tool_choice"] == {"type": "any"}
+    result_block = second["messages"][-1]["content"][0]
+    assert result_block["tool_use_id"] == "t1"
+    assert "V1" in result_block["content"]
+
+
+def test_invented_vendor_is_caught():
+    result, _ = run(happy_script(propose(vendor_id="V999")))
+    assert result.status == "needs_review"
+    assert P.VENDOR_NOT_FOUND in result.issues
+
+
+def test_vendor_with_other_tax_id_is_caught():
+    result, _ = run(happy_script(propose(vendor_id="V2")))
+    assert P.VENDOR_TAX_ID_MISMATCH in result.issues
+
+
+def test_tax_or_unknown_account_on_a_line_is_caught():
+    result, _ = run(happy_script(propose(account_id="20")))  # IVA asset, not an expense
+    assert P.ACCOUNT_NOT_EXPENSE in result.issues
+
+
+def test_lines_that_dont_add_up_are_caught():
+    result, _ = run(happy_script(propose(amount="900.00")))
+    assert P.LINES_DONT_MATCH_SUBTOTAL in result.issues
+    assert P.TOTAL_MISMATCH in result.issues
+
+
+def test_duplicate_by_cfdi_uuid_is_caught_even_if_agent_proposes():
+    old = Bill("B1", "V1", date(2026, 11, 1), Decimal("50.00"), "MXN", "62", ref=UUID)
+    result, _ = run(happy_script(), bills=[old])
+    assert P.POSSIBLE_DUPLICATE in result.issues
+    assert result.status == "needs_review"
+
+
+def test_duplicate_by_same_date_and_total_is_caught():
+    old = Bill("B1", "V1", date(2026, 12, 1), Decimal("1160.00"), "MXN", "62")
+    result, _ = run(happy_script(), bills=[old], uuid=None)
+    assert P.POSSIBLE_DUPLICATE in result.issues
+
+
+def test_agent_can_ask_for_review():
+    result, _ = run(happy_script(propose(vendor_id="", decision="needs_review")))
+    assert P.AGENT_ASKED_REVIEW in result.issues
+
+
+def test_agent_that_never_proposes_stops_at_turn_limit_and_cost_is_counted():
+    script = [reply(tool_use("list_expense_accounts", {}, f"t{i}")) for i in range(6)]
+    result, client = run(script)
+    assert result.issues == [P.AGENT_DID_NOT_FINISH]
+    assert len(client.calls) == 6
+    assert result.cost_usd == Decimal("0.00090")  # 6 x (1000 in x $0.10 + 100 out x $0.50)/MTok
+
+
+def test_us_invoice_tax_goes_to_sales_tax_paid():
+    us = dict(
+        country="US",
+        uuid=None,
+        issuer_tax_id="12-3456789",
+        currency="USD",
+        line_items=[],
+    )
+    final = propose(vendor_id="V2", account_id="60")
+    result, _ = run(happy_script(final), **us)
+    assert result.status == "proposed", result.issues
+    assert result.lines[-1].account_name == "Sales Tax Paid"
+
+
+def test_unknown_tool_returns_error_to_the_model():
+    text, is_error = run_tool(books(), "create_vendor", {})
+    assert is_error and "unknown tool" in text
+
+
+def test_vendor_search_matches_tax_id_and_name_variants():
+    b = books()
+    assert [v.id for v in b.search_vendors("acm010203ab1")] == ["V1"]
+    assert [v.id for v in b.search_vendors("ACME LOGISTICA, S.A. DE C.V.")] == ["V1"]
+    assert b.search_vendors("Nobody Inc") == []
+    assert normalize_name("Acme, S.A. de C.V.") == "acme"
+
+
+def test_proposal_to_dict_has_plain_types():
+    result, _ = run(happy_script())
+    data = result.to_dict()
+    assert data["total"] == "1160.00"
+    assert data["lines"][0]["amount"] == "1000.00"
+
+
+def test_vendor_without_usable_tax_id_goes_to_review():
+    client = ScriptedClient(happy_script(propose(vendor_id="V3")))
+    b = books()
+    b.vendors.append(Vendor("V3", "Acme Logistica Norte", "", "MX"))
+    result = PostingAgent(client=client, provider="anthropic", books=b).propose(invoice())
+    assert P.VENDOR_TAX_ID_UNVERIFIED in result.issues
+    assert result.status == "needs_review"
+
+
+def text_reply(text):
+    return NS(
+        content=[NS(type="text", text=text)],
+        stop_reason="end_turn",
+        model="claude-sonnet-5-5",
+        usage=NS(input_tokens=1000, output_tokens=100, cache_creation=None),
+        _request_id="req",
+    )
+
+
+def test_sonnet_uses_auto_and_a_text_reply_gets_a_reminder():
+    script = [text_reply("I think the vendor is Acme."), *happy_script()]
+    client = ScriptedClient(script)
+    agent = PostingAgent(client=client, provider="anthropic", books=books(), tier="sonnet")
+    result = agent.propose(invoice())
+    assert client.calls[0]["tool_choice"] == {"type": "auto"}
+    assert (
+        client.calls[1]["messages"][-1]["content"]
+        == "Use the tools. Finish by calling propose_bill."
+    )
+    assert result.status == "proposed" and result.turns == 5
+
+
+def test_haiku_is_forced_to_call_a_tool():
+    _, client = run(happy_script())
+    assert all(c["tool_choice"] == {"type": "any"} for c in client.calls)
