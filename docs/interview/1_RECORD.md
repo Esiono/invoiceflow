@@ -522,6 +522,18 @@ that the new prompt didn't break normal extraction):
   alarms is a count, not a guarantee.
 - Eval spend now: $2.76 total.
 
+### 6.7 M5: agent eval (design; results pending)
+- **Input:** extracted `Invoice` objects, not PDFs: extraction is measured separately, so this
+  isolates the agent's judgment. 40 cases against fixed fake books (12 vendors, 3 past bills
+  each).
+- **Kinds:** known (12), name variant (8), new kind of purchase (4), unknown vendor (6),
+  duplicate (6), lookalike name with another tax ID (4).
+- **Scores:** decision (propose vs review), vendor, account per line, fully correct; plus the
+  safety number: *unsafe proposals* (proposed when it should have gone to review). Cost per
+  invoice, turns, latency.
+- **Sanity tests ($0):** an ideal answer scores 100%; code alone sends every duplicate and
+  lookalike to review even if the agent proposes them.
+
 ### 6.5 Cost math to know by heart
 - Cost per call = input tokens × input price + output tokens × output price (per million tokens).
 - Haiku 5.5: $0.10 / $0.50 per MTok (higher rates if the prompt exceeds 100k tokens).
