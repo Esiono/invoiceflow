@@ -645,6 +645,11 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > together with the approval gate, so the cloud flow is extract, propose, wait for a human,
 > then write. Deploying a proposer with no approval step would just pile up proposals."
 
+**Q: Why narrow tools instead of giving the agent SQL or a shell?**
+> "General tools are often better; Anthropic's own harness guidance says so. But it also says to
+> keep narrow tools that enforce a boundary, and that's exactly what these are: the agent must
+> not be able to write to the books, so it gets three read tools and nothing else."
+
 **Q: What's an 'unsafe proposal' and why track it separately?**
 > "A bill marked ready to approve when it should have gone to review: a duplicate, an unknown or
 > lookalike vendor. Getting an account wrong is a correction; proposing a duplicate is paying
