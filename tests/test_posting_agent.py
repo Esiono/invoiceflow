@@ -239,3 +239,8 @@ def test_sonnet_uses_auto_and_a_text_reply_gets_a_reminder():
 def test_haiku_is_forced_to_call_a_tool():
     _, client = run(happy_script())
     assert all(c["tool_choice"] == {"type": "any"} for c in client.calls)
+
+
+def test_agent_is_told_its_turn_limit():
+    _, client = run(happy_script())
+    assert "up to 6 turns" in client.calls[0]["system"]

@@ -308,6 +308,17 @@ interface.
 Agent eval: 40/40 fully correct, 0 unsafe proposals, $0.00075 per invoice. Sonnet stays a
 switch. Models that reject forced tool calls get `auto` plus one reminder per text reply.
 
+**D35. Agent prompt: goal and completion criteria, visible turn limit (experiment).**
+- From Anthropic's "Unhobbling agent harnesses" (2026): give the goal, the reasons and the
+  completion criteria; prescribe steps only when order matters; show real limits, because a
+  hidden limit cuts work off.
+- Changed: the numbered 4-step script became a description of a good proposal and when to ask
+  for review; the prompt now says "up to 6 turns".
+- Kept: narrow read-only tools (the article keeps narrow tools that enforce a boundary); checks
+  on the final proposal, not on every tool call (it found per-call review raised cost ~89%
+  with no accuracy gain).
+- Measured with the agent eval before and after (baseline: 40/40, $0.00075, 2.9 turns).
+
 **D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
 - **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
   Details in §6.4.
