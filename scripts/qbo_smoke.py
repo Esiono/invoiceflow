@@ -10,6 +10,8 @@ from __future__ import annotations
 import base64
 import json
 import os
+import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -60,14 +62,18 @@ def query(access_token: str, sql: str) -> dict:
         f"{API}/{REALM_ID}/query?{params}",
         headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.load(resp)["QueryResponse"]
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.load(resp)["QueryResponse"]
+    except urllib.error.HTTPError as exc:
+        # Intuit explains the problem in a "Fault" body; it holds no secrets, so show it.
+        sys.exit(f"QuickBooks rejected: {sql}\nHTTP {exc.code}: {exc.read().decode()[:800]}")
 
 
 def main() -> None:
     ssm = boto3.client("ssm", region_name=REGION)
     token = refresh(ssm)
-    company = query(token, "select CompanyName from CompanyInfo")["CompanyInfo"][0]["CompanyName"]
+    company = query(token, "select * from CompanyInfo")["CompanyInfo"][0]["CompanyName"]
     vendors = query(token, "select count(*) from Vendor")["totalCount"]
     accounts = query(token, "select count(*) from Account where AccountType = 'Expense'")
     print(f"Company: {company} (sandbox {REALM_ID})")
