@@ -32,7 +32,7 @@ flowchart LR
 | `src/invoiceflow/agent/` | Posting agent: tool loop, read-only QuickBooks tools, propose_bill | M5 |
 | `src/invoiceflow/approvals/` | Approval gate (task tokens, signed links) and executor | M6 |
 | `src/invoiceflow/audit/` | Hash-chained audit log + `verify-audit` | M6 |
-| `docs/` | README, ADRs, demo video, interview pack | M7 |
+| `docs/` | README, ADRs, walkthroughs, demo video | M7 |
 
 ## Milestones
 
@@ -46,8 +46,7 @@ flowchart LR
 | M6 Safe writes | 2027-01-12 | Approval gate, idempotent executor, audit chain | |
 | M7 Ship pack | 2027-01-17 | **v1.0.0**: README, ADRs, video | |
 
-Walkthroughs (how it works, decisions, interview questions): [docs/walkthrough/](walkthrough/)
-Interview pack (record, learn-from-zero guide, Q&A): [docs/interview/](interview/README.md)
+Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough/)
 
 ## Key design rules
 - Deterministic first: parse CFDI XML without an LLM when it exists (Mexico). US invoices have no XML, so they always use the LLM path.

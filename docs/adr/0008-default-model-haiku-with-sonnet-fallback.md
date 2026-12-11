@@ -39,7 +39,7 @@ Default tier `haiku` (Haiku 5.5); fallback tier `sonnet` (Sonnet 5.5). Set in
   a few cents per thousand.
 - **Haiku 4.5:** older, and its list price is higher than Haiku 5.5.
 
-## Limits of this evidence (say these in interviews)
+## Limits of this evidence
 - **The synthetic eval is saturated:** three approaches score ~100%, so it can't rank them
   further. Real invoices (`data/private`) and harder synthetic cases (stamps, multi-page, credit
   notes, withholdings) are needed to separate them.
