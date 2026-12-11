@@ -202,3 +202,12 @@ def test_proposal_to_dict_has_plain_types():
     data = result.to_dict()
     assert data["total"] == "1160.00"
     assert data["lines"][0]["amount"] == "1000.00"
+
+
+def test_vendor_without_usable_tax_id_goes_to_review():
+    client = ScriptedClient(happy_script(propose(vendor_id="V3")))
+    b = books()
+    b.vendors.append(Vendor("V3", "Acme Logistica Norte", "", "MX"))
+    result = PostingAgent(client=client, provider="anthropic", books=b).propose(invoice())
+    assert P.VENDOR_TAX_ID_UNVERIFIED in result.issues
+    assert result.status == "needs_review"

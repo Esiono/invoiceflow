@@ -297,6 +297,13 @@ interface.
 - **Kept open:** the `Books` interface means another system (Xero, NetSuite) is a new client
   class, not a rewrite.
 
+**D30. QuickBooks masks vendor tax IDs: match in memory, and say when it can't verify (ADR-0012).**
+- **Found:** connecting the sandbox, the API can't filter by tax ID and returns it masked.
+- **Choice:** load vendors once and match in memory; compare the visible tail of a masked tax ID;
+  if there's no usable tax ID, flag `VENDOR_TAX_ID_UNVERIFIED` and send it to a human.
+- **Plan:** in M6, each approval records the verified tax ID → vendor link in our own table.
+- **Also:** a model-supplied vendor ID goes into a query only if it's all digits.
+
 **D18. Default model: Haiku 5.5 with Sonnet 5.5 fallback (ADR-0008).**
 - **Why:** 160/160 with the fallback (Haiku alone 159/160), at about 1/18 of Sonnet's cost.
   Details in §6.4.
@@ -651,6 +658,18 @@ it never belongs in git.
   check every layer. And design for provider changes. Because every LLM call goes through one wrapper with a
   provider parameter, changing the cloud path touched one function and a few lines of Terraform.
 
+### 7.10 The tax ID QuickBooks won't show
+- **Situation:** the agent's key safety check compares the vendor's tax ID in the books with
+  the one on the invoice. It worked on fake books.
+- **Task:** make it work on real QuickBooks.
+- **Action:** checked Intuit's API before building the reader: tax IDs can't be queried and come
+  back masked. Changed the check to compare the visible tail, added an explicit "unverified"
+  outcome that sends the bill to a human, and planned an approval-built vendor map for M6.
+- **Result:** the check never silently passes on a name alone. 18 new tests cover masking,
+  token rotation and query safety.
+- **Lesson:** a check that can't run must say so; a fake that's more generous than the real
+  system hides that.
+
 ### 7.9 The leak nobody would have seen
 - **Situation:** while adding personal-data protection, I traced where an error message goes after
   the Lambda raises it.
@@ -700,7 +719,9 @@ it never belongs in git.
 - [ ] Merge PR #4, tag v0.1.0
 - [x] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
 - [ ] M5: agent eval on fake books (vendor, account, duplicate, review decisions; cost per invoice)
-- [ ] M5: QuickBooks sandbox client (Eduardo: Intuit developer account, Company ID; keys to SSM)
+- [x] M5: QuickBooks sandbox connected (keys + refresh token in SSM; smoke read 26 vendors, 44 expense accounts)
+- [x] M5: QuickBooks reader behind `Books` (masked tax IDs, rotating refresh token)
+- [ ] Run `scripts/qbo_setup_accounts.py` once (creates the 2 tax accounts in the sandbox)
 - [ ] Inspect the one wrong US issue date from the 2026-12-10 clean re-check (evals/results)
 - [ ] Bedrock: check the Haiku 5.5 quota now and then (declined for account history); switch with `llm_provider = "bedrock"` when it's non-zero
 - [ ] Harder eval cases: multi-page, stamps, credit notes, withholdings (the synthetic eval is saturated)

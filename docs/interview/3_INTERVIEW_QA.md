@@ -641,6 +641,17 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > in my own code: the interface the agent's tools use has no write method at all. In M6 the only
 > component that writes is the executor, and it runs only after a human approves."
 
+**Q: What surprised you when you connected the real QuickBooks?**
+> "Tax IDs. My safety check compares the vendor's tax ID in the books with the invoice, but
+> QuickBooks won't let you query by tax ID and returns it masked. So the reader loads vendors
+> once and matches in memory, the check compares the visible last digits, and if there's nothing
+> to compare it says 'unverified' and sends the bill to a person instead of passing on the name.
+> In M6, each approval will record the verified link in my own table."
+
+**Q: The model sends a vendor ID that goes into a QuickBooks query. Isn't that injection?**
+> "It would be, so it's checked first: QuickBooks IDs are digits, and anything else returns
+> nothing without calling QuickBooks. There's a test with a classic quote-injection string."
+
 **Q: Why not a Mexican accounting system?**
 > "The company that pays the bills here is in the US. Mexican systems like CONTPAQi and Aspel
 > matter for the seller's side, but they don't offer a simple public cloud API to test against.
