@@ -117,7 +117,7 @@ A hash-chained audit log and a CloudWatch dashboard of cost per invoice.
 | M2 Claude extraction | Structured outputs, validation rules, fallback, eval of 4 approaches; Bedrock fixed (ADR-0006); **US–Mexico scope (ADR-0007)**; default model by eval (ADR-0008) | Done 2026-12-07 (merge pending) |
 | M3 AWS pipeline | S3 → EventBridge → Step Functions → extract Lambda → DynamoDB; claim-then-process (ADR-0009); Claude API while Bedrock blocks 5.x (ADR-0010) | Done 2026-12-08: deployed (18 resources), end-to-end run passed (XML $0, PDF $0.00049) |
 | M4 Guardrails | Injection eval set (40 invoices, 8 attacks), `contains_instructions` tripwire → review, data-free errors + redaction (ADR-0011) | Done 2026-12-10: 100% correct, 40/40 flagged, 0/160 false flags; deployed |
-| M5 Posting agent | Read-only tools, forced tool loop, code-checked proposals (ADR-0012); fake books first, then QuickBooks sandbox | Layer 1 in progress (2026-12-10) |
+| M5 Posting agent | Read-only tools, forced tool loop, code-checked proposals (ADR-0012); QuickBooks sandbox reader; agent eval | Done 2026-12-10: Haiku 40/40, 0 unsafe, $0.00075/invoice; runs locally, pipeline wiring in M6 |
 | M6 | Approval gate, idempotent executor, audit chain | Jan 12 |
 | M7 | v1.0.0: README, video, interview pack | Jan 17 |
 
@@ -549,8 +549,18 @@ that the new prompt didn't break normal extraction):
 | Turns (mean) | 2.9 (it asks for several tools in one reply) |
 | Latency p50 | 3.1 s |
 
-- Sonnet 5.5 didn't run: every call returned HTTP 400, because it doesn't accept
-  `tool_choice: any` (STAR §7.11). Fixed; a short Sonnet check confirms the fix.
+- Sonnet 5.5's first run failed: every call returned HTTP 400, because it doesn't accept
+  `tool_choice: any` (STAR §7.11). After the fix, on the first 10 cases ($0.16):
+
+| First 10 cases | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| Fully correct | 10/10 | 9/10 |
+| Unsafe proposals | 0 | 0 |
+| Cost per invoice | $0.00075 | $0.01553 (~21×) |
+| Latency p50 | 3.1 s | 4.1 s |
+
+- Sonnet's miss (known-08, CloudStack Software) was over-caution: right vendor and account,
+  but it chose review. Safe, but it costs a human a look. Not worth 21× the price here.
 - **Decision (D31):** the agent defaults to Haiku 5.5. It was perfect on this set, so Sonnet
   can't do better here; Sonnet remains a switch.
 - **Cost of one invoice end to end:** extraction ~$0.0006 + agent ~$0.00075 ≈ **$0.0014** (plus
@@ -769,7 +779,8 @@ it never belongs in git.
 - [ ] Merge PR #4, tag v0.1.0
 - [x] M4 paid run: injection set (3 approaches) + clean sets for false flags; record §6.6; merge PR #6
 - [x] M5: agent eval on fake books: Haiku 40/40, 0 unsafe, $0.00075/invoice
-- [ ] M5: Sonnet check after the tool_choice fix (10 cases)
+- [x] M5: Sonnet check after the fix: 9/10 (one over-cautious review), 0 unsafe, ~21× Haiku's cost
+- [ ] M6: wire the agent into the AWS pipeline (extract → propose → approval → write)
 - [x] M5: QuickBooks sandbox connected (keys + refresh token in SSM; smoke read 26 vendors, 44 expense accounts)
 - [x] M5: QuickBooks reader behind `Books` (masked tax IDs, rotating refresh token)
 - [ ] Run `scripts/qbo_setup_accounts.py` once (creates the 2 tax accounts in the sandbox)

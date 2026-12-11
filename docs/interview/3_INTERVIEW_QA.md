@@ -635,6 +635,16 @@ Use the Bedrock 403 story (Part 1, §7.1). Key line:
 > invoice costs about a seventh of a cent. The caveat is that I wrote the cases against small
 > books, so it's saturated; real books are the real test."
 
+**Q: Did you compare against a bigger model?**
+> "Yes. On the same 10 cases Sonnet got 9 right, at about 21 times the cost per invoice. Its miss
+> was over-caution: right vendor and account, but it sent the bill to review. That's safe, but
+> it's a human minute for nothing. Haiku stays the default; Sonnet is a switch."
+
+**Q: Is the agent running in the cloud?**
+> "Not yet, on purpose. It runs locally against the sandbox. In M6 it becomes a pipeline step
+> together with the approval gate, so the cloud flow is extract, propose, wait for a human,
+> then write. Deploying a proposer with no approval step would just pile up proposals."
+
 **Q: What's an 'unsafe proposal' and why track it separately?**
 > "A bill marked ready to approve when it should have gone to review: a duplicate, an unknown or
 > lookalike vendor. Getting an account wrong is a correction; proposing a duplicate is paying

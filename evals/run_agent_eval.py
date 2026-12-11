@@ -150,7 +150,7 @@ def main() -> int:
                 f"Miss {r['tier']} {case.case_id}: got {p.status} vendor={p.vendor_id or '-'} "
                 f"accounts={[line.account_id for line in p.lines]} issues={list(p.issues)}; "
                 f"expected {case.expected_status} vendor={case.expected_vendor} "
-                f"accounts={case.expected_accounts}"
+                f"accounts={case.expected_accounts}; reason: {p.reason[:160]}"
             )
 
     if not args.no_save:
