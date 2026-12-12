@@ -59,3 +59,15 @@ variable "approver_email" {
   description = "Who receives approval emails (SES verifies it). Set in git-ignored terraform.tfvars."
   type        = string
 }
+
+variable "qbo_realm_id" {
+  description = "QuickBooks sandbox company ID (not secret)."
+  type        = string
+  default     = "9341458877179775"
+}
+
+variable "approval_key_param" {
+  description = "SSM SecureString holding the HMAC key for approval links (created by scripts/store_approval_key.sh)."
+  type        = string
+  default     = "/invoiceflow/dev/approval-hmac-key"
+}

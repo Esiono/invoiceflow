@@ -56,6 +56,13 @@ class Proposal:
     model: str = ""
     turns: int = 0
     tool_calls: list[str] = field(default_factory=list)  # names only: inputs may hold invoice data
+    answer: dict[str, Any] = field(default_factory=dict)  # the agent's propose_bill input, kept
+    # so the executor can re-check it against live books after approval
+
+    @property
+    def needs_only_vendor_confirmation(self) -> bool:
+        """The only problem is that the books can't confirm the vendor's tax ID: a person can."""
+        return self.status == "needs_review" and self.issues == [VENDOR_TAX_ID_UNVERIFIED]
 
     def to_dict(self) -> dict[str, Any]:
         """Plain types for DynamoDB or JSON: Decimals become strings."""
@@ -83,6 +90,7 @@ def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Pr
         ref=invoice.uuid or "",
         currency=invoice.currency,
         reason=str(answer.get("reason", ""))[:500],
+        answer=answer,
     )
     if answer.get("decision") != "propose":
         issues.append(AGENT_ASKED_REVIEW)

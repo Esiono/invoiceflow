@@ -1,4 +1,4 @@
-# ---- Step Functions: the pipeline (v0.1: extract; M5-M6 add the agent and approval) ----
+# ---- Step Functions: extract -> propose -> approve by email -> write once ------------------
 
 resource "aws_sfn_state_machine" "pipeline" {
   name     = "${local.name}-pipeline"
@@ -6,7 +6,7 @@ resource "aws_sfn_state_machine" "pipeline" {
   type     = "STANDARD" # needed later for the human-approval wait (up to a year)
 
   definition = jsonencode({
-    Comment = "InvoiceFlow v0.1: extract one uploaded invoice"
+    Comment = "InvoiceFlow: extract, propose a bill, wait for a person, write it once"
     StartAt = "Extract"
     States = {
       Extract = {
@@ -42,15 +42,80 @@ resource "aws_sfn_state_machine" "pipeline" {
       Route = {
         Type = "Choice"
         Choices = [
-          { Variable = "$.status", StringEquals = "extracted", Next = "Extracted" },
+          { Variable = "$.status", StringEquals = "extracted", Next = "Propose" },
           { Variable = "$.status", StringEquals = "needs_review", Next = "NeedsReview" },
         ]
         Default = "Done" # skipped, or a duplicate of an invoice already handled
       }
-      Extracted     = { Type = "Succeed" }
-      NeedsReview   = { Type = "Succeed" } # M6: human approval gate goes here
-      Done          = { Type = "Succeed" }
-      ExtractFailed = { Type = "Fail", Error = "ExtractFailed", Cause = "See the Extract step's error" }
+      # The agent drafts the bill; code checks it. Paid, so no retry on handler errors.
+      Propose = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::lambda:invoke"
+        Parameters = {
+          FunctionName = local.fn_arn["propose"]
+          Payload      = { "invoice_id.$" = "$.invoice_id" }
+        }
+        OutputPath = "$.Payload"
+        Retry      = [local.lambda_service_retry]
+        Catch      = [{ ErrorEquals = ["States.ALL"], ResultPath = "$.error", Next = "ProposeFailed" }]
+        Next       = "RouteProposal"
+      }
+      RouteProposal = {
+        Type    = "Choice"
+        Choices = [{ Variable = "$.status", StringEquals = "awaiting_approval", Next = "AskApproval" }]
+        Default = "NeedsReview" # duplicate, unknown vendor, lookalike, or the agent asked
+      }
+      # Callback task: the run pauses here until the approval page calls SendTaskSuccess
+      # (approve) or SendTaskFailure (reject), or 7 days pass.
+      AskApproval = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::lambda:invoke.waitForTaskToken"
+        Parameters = {
+          FunctionName = local.fn_arn["request-approval"]
+          Payload = {
+            "invoice_id.$" = "$.invoice_id"
+            "task_token.$" = "$$.Task.Token"
+          }
+        }
+        TimeoutSeconds = 604800
+        Retry          = [local.lambda_service_retry]
+        Catch = [
+          { ErrorEquals = ["Rejected"], ResultPath = "$.error", Next = "Rejected" },
+          { ErrorEquals = ["States.Timeout"], ResultPath = "$.error", Next = "ApprovalTimedOut" },
+          { ErrorEquals = ["States.ALL"], ResultPath = "$.error", Next = "ApprovalFailed" },
+        ]
+        Next = "Execute"
+      }
+      # Safe to retry: QuickBooks gets requestid = invoice ID, so a repeat can't make a second bill.
+      Execute = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::lambda:invoke"
+        Parameters = {
+          FunctionName = local.fn_arn["execute"]
+          Payload      = { "invoice_id.$" = "$.invoice_id" }
+        }
+        OutputPath = "$.Payload"
+        Retry = [
+          local.lambda_service_retry,
+          { ErrorEquals = ["ProcessingError"], IntervalSeconds = 5, MaxAttempts = 2, BackoffRate = 2 },
+        ]
+        Catch = [{ ErrorEquals = ["States.ALL"], ResultPath = "$.error", Next = "ExecuteFailed" }]
+        Next  = "RouteWrite"
+      }
+      RouteWrite = {
+        Type    = "Choice"
+        Choices = [{ Variable = "$.status", StringEquals = "written", Next = "Written" }]
+        Default = "NeedsReview" # the books changed during the wait
+      }
+      Written          = { Type = "Succeed" }
+      Rejected         = { Type = "Succeed" }
+      NeedsReview      = { Type = "Succeed" }
+      Done             = { Type = "Succeed" }
+      ExtractFailed    = { Type = "Fail", Error = "ExtractFailed", Cause = "See the Extract step's error" }
+      ProposeFailed    = { Type = "Fail", Error = "ProposeFailed", Cause = "See the Propose step's error" }
+      ApprovalFailed   = { Type = "Fail", Error = "ApprovalFailed", Cause = "See the AskApproval step's error" }
+      ApprovalTimedOut = { Type = "Fail", Error = "ApprovalTimedOut", Cause = "No decision within 7 days" }
+      ExecuteFailed    = { Type = "Fail", Error = "ExecuteFailed", Cause = "See the Execute step's error" }
     }
   })
 }
@@ -84,5 +149,21 @@ resource "aws_cloudwatch_event_target" "start_pipeline" {
     input_template = <<-EOT
       {"bucket": <bucket>, "key": <key>, "etag": <etag>}
     EOT
+  }
+}
+
+locals {
+  # Retry only when Lambda itself failed to run the function, never on handler errors.
+  lambda_service_retry = {
+    ErrorEquals = [
+      "Lambda.ServiceException",
+      "Lambda.AWSLambdaException",
+      "Lambda.SdkClientException",
+      "Lambda.TooManyRequestsException",
+    ]
+    IntervalSeconds = 2
+    MaxAttempts     = 3
+    BackoffRate     = 2
+    JitterStrategy  = "FULL"
   }
 }
