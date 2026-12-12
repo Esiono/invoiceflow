@@ -155,15 +155,16 @@ resource "aws_iam_role" "workflow" {
 data "aws_iam_policy_document" "workflow" {
   statement {
     actions = ["lambda:InvokeFunction"]
-    resources = [
-      local.extract_function_arn,
-      "${local.extract_function_arn}:*",
-    ]
+    resources = concat(
+      [local.extract_function_arn, "${local.extract_function_arn}:*"],
+      [for k in ["propose", "request-approval", "execute"] : local.fn_arn[k]],
+      [for k in ["propose", "request-approval", "execute"] : "${local.fn_arn[k]}:*"],
+    )
   }
 }
 
 resource "aws_iam_role_policy" "workflow" {
-  name   = "invoke-extract"
+  name   = "invoke-steps"
   role   = aws_iam_role.workflow.id
   policy = data.aws_iam_policy_document.workflow.json
 }
