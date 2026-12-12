@@ -14,3 +14,8 @@ output "state_machine_arn" {
 output "extract_function" {
   value = aws_lambda_function.extract.function_name
 }
+
+output "approval_url" {
+  description = "Public approval page; every request must carry a valid HMAC signature."
+  value       = aws_lambda_function_url.approval.function_url
+}
