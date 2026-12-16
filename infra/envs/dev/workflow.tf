@@ -48,6 +48,9 @@ resource "aws_sfn_state_machine" "pipeline" {
         Default = "Done" # skipped, or a duplicate of an invoice already handled
       }
       # The agent drafts the bill; code checks it. Paid, so no retry on handler errors.
+      # No Catch on Propose or Execute: a failure stops the run AT that step, so a redrive
+      # (aws stepfunctions redrive-execution) restarts it. Catching into a Fail state made the
+      # Fail state the failed step, and a redrive just failed again (found 2026-12-15).
       Propose = {
         Type     = "Task"
         Resource = "arn:aws:states:::lambda:invoke"
@@ -57,7 +60,6 @@ resource "aws_sfn_state_machine" "pipeline" {
         }
         OutputPath = "$.Payload"
         Retry      = [local.lambda_service_retry]
-        Catch      = [{ ErrorEquals = ["States.ALL"], ResultPath = "$.error", Next = "ProposeFailed" }]
         Next       = "RouteProposal"
       }
       RouteProposal = {
@@ -99,8 +101,7 @@ resource "aws_sfn_state_machine" "pipeline" {
           local.lambda_service_retry,
           { ErrorEquals = ["ProcessingError"], IntervalSeconds = 5, MaxAttempts = 2, BackoffRate = 2 },
         ]
-        Catch = [{ ErrorEquals = ["States.ALL"], ResultPath = "$.error", Next = "ExecuteFailed" }]
-        Next  = "RouteWrite"
+        Next = "RouteWrite"
       }
       RouteWrite = {
         Type    = "Choice"
@@ -112,10 +113,9 @@ resource "aws_sfn_state_machine" "pipeline" {
       NeedsReview      = { Type = "Succeed" }
       Done             = { Type = "Succeed" }
       ExtractFailed    = { Type = "Fail", Error = "ExtractFailed", Cause = "See the Extract step's error" }
-      ProposeFailed    = { Type = "Fail", Error = "ProposeFailed", Cause = "See the Propose step's error" }
       ApprovalFailed   = { Type = "Fail", Error = "ApprovalFailed", Cause = "See the AskApproval step's error" }
       ApprovalTimedOut = { Type = "Fail", Error = "ApprovalTimedOut", Cause = "No decision within 7 days" }
-      ExecuteFailed    = { Type = "Fail", Error = "ExecuteFailed", Cause = "See the Execute step's error" }
+
     }
   })
 }
