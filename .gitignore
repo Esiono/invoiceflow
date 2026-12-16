@@ -27,3 +27,4 @@ Thumbs.db
 evals/data/
 build/
 .last_try_approval
+logs/
