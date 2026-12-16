@@ -246,3 +246,8 @@ def test_default_prompt_tells_the_agent_a_missing_tax_id_is_normal():
     system = client.calls[0]["system"]
     assert "no tax ID for a vendor; that is normal" in system
     assert "never use a catch-all account" in system
+
+
+def test_proposal_records_which_prompt_produced_it():
+    result, _ = run(happy_script())
+    assert result.prompt == "v2" and result.to_dict()["prompt"] == "v2"

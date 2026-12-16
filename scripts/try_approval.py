@@ -75,7 +75,10 @@ def show(table, iid: str) -> None:
             f"  vendor={proposal['vendor_name']} total={proposal['total']} "
             f"{proposal['currency']} lines=[{lines}]"
         )
-        print(f"  issues={proposal['issues'] or '-'} agent cost=${proposal['cost_usd']}")
+        print(
+            f"  issues={proposal['issues'] or '-'} agent cost=${proposal['cost_usd']} "
+            f"prompt={proposal.get('prompt') or 'v1 (before versions were recorded)'}"
+        )
         print(f"  agent's reason: {proposal.get('reason') or '-'}")
         print(f"  tools used: {' -> '.join(proposal.get('tool_calls', [])) or '-'}")
 

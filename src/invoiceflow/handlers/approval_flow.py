@@ -146,7 +146,13 @@ def propose(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         deps.audit.append(
             iid,
             "proposed",
-            {"status": p.status, "issues": p.issues, "model": p.model, "turns": p.turns},
+            {
+                "status": p.status,
+                "issues": p.issues,
+                "model": p.model,
+                "prompt": p.prompt,
+                "turns": p.turns,
+            },
         )
         return {"invoice_id": iid, "status": status, "issues": p.issues}
 

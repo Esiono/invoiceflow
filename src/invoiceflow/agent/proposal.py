@@ -54,6 +54,7 @@ class Proposal:
     issues: list[str] = field(default_factory=list)
     cost_usd: Decimal = Decimal("0")
     model: str = ""
+    prompt: str = ""  # agent prompt version (posting.PROMPTS key), so a result says what ran
     turns: int = 0
     tool_calls: list[str] = field(default_factory=list)  # names only: inputs may hold invoice data
     answer: dict[str, Any] = field(default_factory=dict)  # the agent's propose_bill input, kept

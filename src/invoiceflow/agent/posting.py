@@ -171,6 +171,7 @@ class PostingAgent:
 
         def finish(p: Proposal, turns: int) -> Proposal:
             p.cost_usd, p.model, p.turns, p.tool_calls = cost, model, turns, calls
+            p.prompt = self.prompt
             return p
 
         forced = self.tier in FORCED_TOOL_CHOICE_TIERS
