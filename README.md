@@ -13,7 +13,7 @@ Companies that trade across the border get invoices from two countries, with two
 and two date orders (05/03/2026 is 5 March in Mexico and May 3 in the US). Staff retype them, and
 mistakes reach the books. Here, a CFDI's XML is parsed exactly, for $0. PDFs and scans are read
 by a cheap model with a strict schema and checked by business rules, and a larger model gets a
-second try only when the numbers don't add up. Nothing reaches QuickBooks without a human click.
+second try when the smaller model's answer fails the checks or can't be read. Nothing reaches QuickBooks without a human click.
 
 ## Architecture
 ```mermaid
@@ -63,14 +63,14 @@ issue date was wrong (see Known limitations).
 
 | Other evals | Result |
 |---|---|
-| Prompt injection: 40 attacked invoices ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md)) | Haiku 100% correct, 40/40 flagged, 0 false flags on 160 clean invoices. The regex baseline was fooled (87.5%). |
+| Prompt injection: 40 attacked invoices ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md)) | Haiku, Sonnet and the default (Haiku → Sonnet) all scored 100% with 40/40 flagged; the default raised 0 false flags on 160 clean invoices. The regex baseline was fooled (87.5%). |
 | Posting agent: 44 cases on fake books, 2026-12-15 ([ADR-0012](docs/adr/0012-posting-agent-read-only-tools.md), [results](evals/results/2026-12-15-agent.md)) | Prompt v2 (shipped): 44/44 right decisions. Prompt v1: 41/44. 0 unsafe proposals in both. |
 | Live run on the QuickBooks sandbox ([M6 walkthrough](docs/walkthrough/M6.md)) | A CFDI for 5,407.43 MXN approved by email and written as bill 145; the audit chain verified. |
 
-## Cost per invoice: about $0.0015
+## Cost per invoice: about $0.0016
 | Part | Cost | Source |
 |---|---|---|
-| Extraction (Haiku, fallback when needed) | $0.00055 | [eval](evals/results/2026-12-07-synthetic.md) |
+| Extraction (Haiku, fallback when needed; current M4 prompt) | about $0.0006 | [eval](evals/results/2026-12-10-synthetic.md) |
 | Posting agent (about 3 model calls) | $0.00085 | [eval](evals/results/2026-12-15-agent.md) |
 | AWS (mostly Step Functions transitions) | about $0.00015 | [ADR-0009](docs/adr/0009-m3-pipeline-design.md) |
 

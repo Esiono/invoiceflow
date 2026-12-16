@@ -4,14 +4,14 @@ All notable changes, by milestone. Format follows [Keep a Changelog](https://kee
 versions follow [Semantic Versioning](https://semver.org/). Why each change was made is in the
 [decision records](docs/adr/) and [walkthroughs](docs/walkthrough/).
 
-## [1.0.0] - 2026-12-19
+## [1.0.0] - 2026-12-15
 
 First complete release: an invoice goes in, an agent proposes a bill, a person approves it by
 email, and it is written once to QuickBooks with a tamper-evident audit trail.
 
 ### M7: release
 - README rewritten for v1.0: architecture diagram, what code enforces vs what the model decides,
-  eval results, cost per invoice (about $0.0015), security, known limitations.
+  eval results, cost per invoice (about $0.0016), security, known limitations.
 - Added the M5 walkthrough, the M7 walkthrough and this changelog; eval results the docs cite are
   now committed.
 - Fixed: the five IAM policies for the events and m6 roles showed as changed whenever the state
@@ -29,7 +29,13 @@ email, and it is written once to QuickBooks with a tamper-evident audit trail.
   is proposed, never a catch-all account); the writer sends QuickBooks' own exchange rate
   (Intuit fault 2410); only Intuit-side errors (5xx, 429) are retried; a failed Propose or
   Execute stops at the step so a redrive reruns it.
+- Added the agent prompt v2, chosen by the 44-case agent eval (adds `no_tax_id` cases): 44/44 vs
+  41/44 for v1, 0 unsafe proposals, +$0.00009 per invoice. It became the default.
 - Added `scripts/run.sh` and `scripts/try_approval.py`.
+
+### Repo hygiene (PR #10, after M5)
+- Added secret controls: gitleaks in pre-commit and CI, GitHub push protection, and Claude Code
+  deny rules for `.env*`, Terraform state and private data.
 
 ### M5: posting agent ([ADR-0012](docs/adr/0012-posting-agent-read-only-tools.md), [walkthrough](docs/walkthrough/M5.md))
 - Added the posting agent: a forced tool loop with a 6-turn limit and three read-only tools plus
@@ -37,17 +43,16 @@ email, and it is written once to QuickBooks with a tamper-evident audit trail.
   duplicates) and adds the tax line.
 - Added the QuickBooks sandbox reader (masked tax IDs, rotating refresh token) and fake books for
   tests and evals.
-- Added the 44-case agent eval. Prompt v2 became the default: 44/44 vs 41/44, 0 unsafe proposals,
-  +$0.00009 per invoice.
+- Added the agent eval on fake books. The M5 prompt (v1) scored 41/44 with 0 unsafe proposals on
+  the saved 2026-12-15 run; Sonnet 5.5 scored 9/10 on a 10-case check and rejects a forced
+  `tool_choice`. Haiku stays the default.
 
 ### M4: guardrails ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md), [walkthrough](docs/walkthrough/M4.md))
 - Added a 40-invoice prompt-injection eval set and a tripwire: flagged invoices go to a person and
-  never skip to the agent. Haiku scored 100% with 40/40 flagged and 0 false flags on 160 clean
-  invoices.
+  never skip to the agent. Haiku, Sonnet and the default (Haiku → Sonnet) all scored 100% with
+  40/40 flagged; the default raised 0 false flags on 160 clean invoices.
 - Changed: errors leave the Lambda as a type only; details are logged redacted, so personal data
   stays out of the workflow history.
-- Added secret controls: gitleaks in pre-commit and CI, GitHub push protection, Claude Code deny
-  rules.
 
 ## [0.1.0] - 2026-12-08
 
@@ -62,7 +67,7 @@ Minimum shippable version: upload an invoice, get validated data in DynamoDB.
 
 ### M2: Claude extraction ([ADR-0005](docs/adr/0005-structured-outputs-and-fallback.md), [ADR-0007](docs/adr/0007-us-mexico-scope.md), [ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md), [walkthrough](docs/walkthrough/M2.md))
 - Added structured-output extraction for US and Mexican PDFs and scans, business-rule validation,
-  and a Sonnet fallback when Haiku's numbers don't add up.
+  and a Sonnet fallback when Haiku's answer fails the checks or can't be read.
 - Changed: validation rules follow the seller's country, not the currency.
 - Chose the default model from the eval: Haiku → Sonnet fallback, 100% on four sets at about
   $0.00055 per invoice, 1/18 of Sonnet alone. Fixed a date bug the first eval run found.
