@@ -76,6 +76,8 @@ def show(table, iid: str) -> None:
             f"{proposal['currency']} lines=[{lines}]"
         )
         print(f"  issues={proposal['issues'] or '-'} agent cost=${proposal['cost_usd']}")
+        print(f"  agent's reason: {proposal.get('reason') or '-'}")
+        print(f"  tools used: {' -> '.join(proposal.get('tool_calls', [])) or '-'}")
 
 
 def main() -> int:
