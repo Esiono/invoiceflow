@@ -1,5 +1,12 @@
 {
   "permissions": {
+    "ask": [
+      "Bash(git push*)",
+      "Bash(terraform apply*)",
+      "Bash(bash scripts/deploy_dev.sh*)",
+      "Bash(bash scripts/run.sh bash scripts/deploy_dev.sh*)",
+      "Bash(gh pr merge*)"
+    ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",

@@ -1,6 +1,7 @@
 # ADR-0013: Approval by email, then one safe write to QuickBooks
 
-Status: Accepted (2026-12-10). Being built in M6.
+Status: Accepted (2026-12-10). Built in M6; amended 2026-12-15 after the first live run
+(§4 exchange rate and retries, §8 recovery). Walkthrough: docs/walkthrough/M6.md.
 
 ## Context
 M5 produces a checked bill proposal. Nothing may reach the books until a person approves it, and
@@ -33,6 +34,12 @@ twice.
   Intuit replays the first result for a repeated request ID instead of creating a second bill.
 - Before writing, the executor re-checks the proposal (vendor, accounts, totals, duplicates)
   against live QuickBooks data: the books may have changed during the wait.
+- *Amended 2026-12-15.* A bill in another currency than the company's (MXN in a USD company)
+  carries QuickBooks' own exchange rate for the bill date, so the books agree with themselves.
+  With no rate, the write stops; we never guess one. (First live write: Intuit fault 2410.)
+- *Amended 2026-12-15.* Only Intuit-side errors (HTTP 5xx, 429) are retried. A rejection (4xx)
+  can't succeed on a retry: the invoice goes to `needs_review` and the fault code is logged as a
+  `write_rejected` audit event.
 
 ### 5. Approval teaches the vendor map
 - On approval, the executor records `tax ID -> vendor ID` in our own table. The next invoice
@@ -47,6 +54,16 @@ twice.
 - SES starts in sandbox mode: it sends only to verified addresses, which is all a demo needs.
 - The approver's address is a Terraform variable from a git-ignored `terraform.tfvars`, so no
   personal email is committed to the public repo.
+
+### 8. A failed step stays redrivable (added 2026-12-15)
+- Propose and Execute have no Catch into a Fail state. An error that outlasts the retries stops
+  the run *at that step*, and `aws stepfunctions redrive-execution` reruns it after a fix.
+- With a Catch, the failed state is the Fail state itself, so a redrive re-entered it and failed
+  again without retrying the write (seen in the first live run).
+- Extract and AskApproval keep their Catches: their Fail states name a cause a person acts on
+  (bad document, rejection, timeout), and rerunning those steps isn't the remedy.
+- Every proposal also records the agent's prompt version, in its record and audit event, so a
+  written bill can be traced to the prompt that proposed it.
 
 ## Options rejected
 - **GET links that act directly:** scanners would approve bills.

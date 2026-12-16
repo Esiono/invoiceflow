@@ -109,7 +109,7 @@ milestone line by line.
 | M3: pipeline on AWS → **v0.1.0** | Done (2026-12-08) |
 | M4: prompt-injection test set + tripwire, data-free errors ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md)) | Done |
 | M5: posting agent with read-only tools ([ADR-0012](docs/adr/0012-posting-agent-read-only-tools.md)): Haiku 40/40, 0 unsafe, $0.00075/invoice | Done |
-| M6: human approval gate, idempotent QuickBooks write, audit chain | Next |
+| M6: human approval gate, idempotent QuickBooks write, audit chain ([ADR-0013](docs/adr/0013-approval-by-email-and-safe-writes.md)): first live bill written | Done |
 | M7: v1.0.0, demo video | Planned |
 
 ---
