@@ -96,8 +96,8 @@ def test_repeated_identical_error_stops_the_approach_and_shows_the_message(mx: P
 
     report = run("broken", mx, approach=broken, workers=1)
     assert report.stopped_early
-    # Stops after 5 identical errors; a document already running may still finish.
-    assert 5 <= report.n_docs < 12
+    # One worker: exactly 5 documents run, then the rest are skipped (deterministic).
+    assert report.n_docs == 5
     assert list(report.error_messages) == ["RuntimeError: credit balance is too low"]
 
 

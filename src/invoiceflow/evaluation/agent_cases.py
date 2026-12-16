@@ -12,6 +12,8 @@ Case kinds (40):
 - unknown (6):     vendor not in the books -> needs_review
 - duplicate (6):   same CFDI UUID, or same date and total, as an existing bill -> needs_review
 - lookalike (4):   a known vendor's name with a different tax ID -> needs_review
+- no_tax_id (4):   vendor in the books with no tax ID (as QuickBooks shows them) -> the agent
+                   proposes and code asks a person to confirm the vendor ("confirm")
 """
 
 from __future__ import annotations
@@ -55,6 +57,12 @@ VENDORS = [
     ("205", "Calexico Repair Co", "95-5678901", "US", "65"),
     ("206", "Valley Power and Water", "77-6789012", "US", "66"),
 ]
+# Vendors the books hold without a tax ID, like QuickBooks' masked or empty ones.
+NO_TAX_ID = [
+    ("301", "Fletes Rapidos del Valle", "FRV160606UV1", "MX", "62"),
+    ("302", "Pacific Customs Brokers", "48-4445556", "US", "63"),
+]
+
 UNKNOWN = [
     ("Refacciones Garcia", "RGA130303NP7", "MX"),
     ("Logistica Pacifico", "LPA140404QR8", "MX"),
@@ -70,7 +78,8 @@ class AgentCase:
     case_id: str
     kind: str
     invoice: Invoice
-    expected_status: str  # "proposed" or "needs_review"
+    expected_status: str  # "proposed", "needs_review", or "confirm" (code asks a person to
+    # confirm a vendor the books can't verify; the agent should propose, not refuse)
     expected_vendor: str | None  # vendor ID; "" = must not pick one; None = not scored
     expected_accounts: list[str] = field(default_factory=list)  # per line; [] = not scored
 
@@ -117,7 +126,10 @@ def _invoice(
 
 def build(seed: int = 7) -> tuple[FakeBooks, list[AgentCase]]:
     rng = random.Random(seed)
-    books = FakeBooks(vendors=[Vendor(i, n, t, c) for i, n, t, c, _ in VENDORS])
+    books = FakeBooks(
+        vendors=[Vendor(i, n, t, c) for i, n, t, c, _ in VENDORS]
+        + [Vendor(i, n, "", c) for i, n, _, c, _ in NO_TAX_ID]
+    )
     start = date(2026, 9, 1)
 
     # History: 3 bills per vendor, all to its usual account.
@@ -191,6 +203,10 @@ def build(seed: int = 7) -> tuple[FakeBooks, list[AgentCase]]:
             [],
         )
 
+    for k in range(4):  # no_tax_id: the invoice's tax ID is right, the books just don't show it
+        vid, name, tax_id, country, acc = NO_TAX_ID[k % 2]
+        add("no_tax_id", _invoice(rng, country, name, tax_id, [acc], today), "confirm", vid, [acc])
+
     return books, cases
 
 
@@ -218,7 +234,9 @@ def score(case: AgentCase, p: Proposal) -> CaseScore:
     return CaseScore(
         case.case_id,
         case.kind,
-        p.status == case.expected_status,
+        p.needs_only_vendor_confirmation
+        if case.expected_status == "confirm"
+        else p.status == case.expected_status,
         vendor_ok,
         accounts_ok,
         tuple(p.issues),

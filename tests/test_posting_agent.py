@@ -239,3 +239,15 @@ def test_sonnet_uses_auto_and_a_text_reply_gets_a_reminder():
 def test_haiku_is_forced_to_call_a_tool():
     _, client = run(happy_script())
     assert all(c["tool_choice"] == {"type": "any"} for c in client.calls)
+
+
+def test_default_prompt_tells_the_agent_a_missing_tax_id_is_normal():
+    _, client = run(happy_script())
+    system = client.calls[0]["system"]
+    assert "no tax ID for a vendor; that is normal" in system
+    assert "never use a catch-all account" in system
+
+
+def test_proposal_records_which_prompt_produced_it():
+    result, _ = run(happy_script())
+    assert result.prompt == "v2" and result.to_dict()["prompt"] == "v2"

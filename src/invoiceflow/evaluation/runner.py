@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import json
 import statistics
+import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -152,19 +153,29 @@ def run(
 ) -> Report:
     approach = approach or build_approach(approach_name)
     pairs = dataset_pairs(dataset, limit)
-    pool = ThreadPoolExecutor(max_workers=max(1, workers))
-    futures = [pool.submit(_run_one, approach, *p) for p in pairs]
-    last_error, streak, stopped = None, 0, False
-    for future in as_completed(futures):
-        error = future.result().score.error
-        streak = streak + 1 if error and error == last_error else int(bool(error))
-        last_error = error
-        if streak >= STOP_AFTER_SAME_ERROR:
-            stopped = True
-            break
-    # On a stop, documents not started yet are cancelled; ones already running finish.
-    pool.shutdown(wait=True, cancel_futures=stopped)
-    results = [f.result() for f in futures if not f.cancelled()]
+    # The stop rule runs inside each job, under a lock: a job checks the streak before it
+    # starts, so a stop takes effect even when jobs finish faster than the results loop reads
+    # them. With N workers at most N-1 extra documents run after the 5th identical error.
+    lock = threading.Lock()
+    state = {"last_error": None, "streak": 0, "stopped": False}
+
+    def job(pair):
+        with lock:
+            if state["stopped"]:
+                return None
+        result = _run_one(approach, *pair)
+        error = result.score.error
+        with lock:
+            same = error and error == state["last_error"]
+            state["streak"] = state["streak"] + 1 if same else int(bool(error))
+            state["last_error"] = error
+            if state["streak"] >= STOP_AFTER_SAME_ERROR:
+                state["stopped"] = True
+        return result
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        results = [r for r in pool.map(job, pairs) if r is not None]
+    stopped = state["stopped"]
     results.sort(key=lambda r: r.score.doc_id)
 
     report = aggregate(approach_name, dataset.name, [r.score for r in results])

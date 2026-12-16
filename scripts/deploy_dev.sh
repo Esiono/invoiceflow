@@ -29,8 +29,7 @@ bash "$REPO_ROOT/scripts/build_lambda.sh"
 terraform apply  # prints the outputs (bucket, table, state machine, function) at the end
 
 cd "$REPO_ROOT"
-git add infra/envs/dev/.terraform.lock.hcl
-if ! git diff --cached --quiet; then
-  git commit -m "chore(infra): pin providers for the dev stack"
-  git push
+# main is protected (changes only through pull requests), so never push from here.
+if ! git diff --quiet -- infra/envs/dev/.terraform.lock.hcl; then
+  echo "Provider versions changed (infra/envs/dev/.terraform.lock.hcl): commit it in a pull request."
 fi

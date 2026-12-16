@@ -44,7 +44,25 @@ Http = Callable[[str, str, dict[str, str], bytes | None], dict[str, Any]]
 
 
 class QboError(RuntimeError):
-    """QuickBooks rejected a request; the message holds Intuit's fault text (no secrets)."""
+    """QuickBooks rejected a request; the message holds Intuit's fault text (no secrets).
+
+    `status` is the HTTP status (0 when no HTTP call was made). 4xx = the request itself is
+    wrong and retrying can't help; 5xx and 429 = Intuit's side, worth a retry.
+    """
+
+    def __init__(self, message: str, status: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def retryable(self) -> bool:
+        return self.status >= 500 or self.status == 429
+
+    @property
+    def fault_code(self) -> str:
+        """Intuit's error code (e.g. "2410"), if the message has one."""
+        found = re.search(r'"code":\s*"(\w+)"', str(self))
+        return found.group(1) if found else ""
 
 
 def urllib_http(method: str, url: str, headers: dict[str, str], body: bytes | None) -> dict:
@@ -53,7 +71,7 @@ def urllib_http(method: str, url: str, headers: dict[str, str], body: bytes | No
         with urllib.request.urlopen(req, timeout=30) as resp:
             return json.load(resp)
     except urllib.error.HTTPError as exc:
-        raise QboError(f"HTTP {exc.code}: {exc.read().decode()[:500]}") from None
+        raise QboError(f"HTTP {exc.code}: {exc.read().decode()[:500]}", exc.code) from None
 
 
 @dataclass

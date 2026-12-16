@@ -17,6 +17,7 @@ def test_case_mix_is_fixed_and_deterministic():
         "unknown": 6,
         "duplicate": 6,
         "lookalike": 4,
+        "no_tax_id": 4,
     }
     _, again = build()
     assert [c.invoice for c in cases] == [c.invoice for c in again]
@@ -34,7 +35,7 @@ def answer(case):
         {"description": i.description, "amount": str(i.amount), "account_id": a}
         for i, a in zip(case.invoice.line_items, case.expected_accounts or ["62"] * 9, strict=False)
     ]
-    decision = "propose" if case.expected_status == "proposed" else "needs_review"
+    decision = "propose" if case.expected_status in ("proposed", "confirm") else "needs_review"
     return {
         "decision": decision,
         "vendor_id": case.expected_vendor or "",
@@ -71,3 +72,9 @@ def test_totals_add_up():
         inv = c.invoice
         assert sum((i.amount for i in inv.line_items), Decimal(0)) == inv.subtotal
         assert inv.subtotal + inv.tax_total == inv.total
+
+
+def test_first_40_cases_are_unchanged_so_old_results_still_compare():
+    _, cases = build()
+    assert [c.kind for c in cases[:40]].count("no_tax_id") == 0
+    assert cases[0].case_id == "known-00" and cases[39].kind == "lookalike"
