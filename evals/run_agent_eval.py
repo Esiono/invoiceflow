@@ -21,12 +21,12 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from invoiceflow.agent.posting import PostingAgent
+from invoiceflow.agent.posting import DEFAULT_PROMPT, PROMPTS, PostingAgent
 from invoiceflow.evaluation.agent_cases import AgentCase, build, score
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "evals" / "results"
-KINDS = ["known", "variant", "new_kind", "unknown", "duplicate", "lookalike"]
+KINDS = ["known", "variant", "new_kind", "unknown", "duplicate", "lookalike", "no_tax_id"]
 STOP_AFTER_SAME_ERROR = 5
 
 
@@ -34,7 +34,9 @@ def pct(ok: int, n: int) -> str:
     return f"{100 * ok / n:.1f}%" if n else "-"
 
 
-def run_tier(tier: str, cases: list[AgentCase], books, provider: str, workers: int) -> dict:
+def run_tier(
+    tier: str, cases: list[AgentCase], books, provider: str, workers: int, prompt: str
+) -> dict:
     from invoiceflow import config
     from invoiceflow.llm.client import make_client
 
@@ -42,7 +44,7 @@ def run_tier(tier: str, cases: list[AgentCase], books, provider: str, workers: i
         client = make_client("bedrock", aws_region=config.aws_region())
     else:
         client = make_client("anthropic", api_key=config.anthropic_api_key())
-    agent = PostingAgent(client=client, provider=provider, books=books, tier=tier)  # type: ignore[arg-type]
+    agent = PostingAgent(client=client, provider=provider, books=books, tier=tier, prompt=prompt)  # type: ignore[arg-type]
 
     def one(case: AgentCase):
         started = time.perf_counter()
@@ -65,7 +67,7 @@ def run_tier(tier: str, cases: list[AgentCase], books, provider: str, workers: i
                     break
                 continue
             rows.append((case, proposal, ms, score(case, proposal)))
-    return {"tier": tier, "rows": rows, "errors": errors}
+    return {"tier": f"{tier}/{prompt}", "rows": rows, "errors": errors}
 
 
 def table(results: list[dict]) -> str:
@@ -124,6 +126,12 @@ def _cost(r: dict) -> Decimal:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tier", action="append", choices=["haiku", "sonnet"])
+    parser.add_argument(
+        "--prompt",
+        action="append",
+        choices=sorted(PROMPTS),
+        help="Agent prompt version(s) to compare (default: the current default)",
+    )
     parser.add_argument("--provider", choices=["anthropic", "bedrock"], default="anthropic")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, default=None, help="Max cases (for a quick check)")
@@ -134,9 +142,15 @@ def main() -> int:
     books, cases = build(args.seed)
     cases = cases[: args.limit] if args.limit else cases
     tiers = args.tier or ["haiku"]
-    print(f"Agent eval: {len(cases)} cases, tiers {tiers} via {args.provider} (paid)")
+    prompts = args.prompt or [DEFAULT_PROMPT]
+    print(
+        f"Agent eval: {len(cases)} cases, tiers {tiers}, prompts {prompts} "
+        f"via {args.provider} (paid)"
+    )
 
-    results = [run_tier(t, cases, books, args.provider, args.workers) for t in tiers]
+    results = [
+        run_tier(t, cases, books, args.provider, args.workers, p) for t in tiers for p in prompts
+    ]
     print()
     print(table(results))
     total = sum((_cost(r) for r in results), Decimal("0"))
@@ -162,7 +176,9 @@ def main() -> int:
                 {**asdict(s), "proposal": p.to_dict(), "latency_ms": ms}
                 for _, p, ms, s in r["rows"]
             ]
-            (RESULTS_DIR / f"{stamp}-agent-{r['tier']}.json").write_text(json.dumps(data, indent=1))
+            (RESULTS_DIR / f"{stamp}-agent-{r['tier'].replace('/', '-')}.json").write_text(
+                json.dumps(data, indent=1)
+            )
         print(f"\nResults saved to {RESULTS_DIR}")
     return 0
 
