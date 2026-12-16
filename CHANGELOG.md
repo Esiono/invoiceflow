@@ -1,0 +1,79 @@
+# Changelog
+
+All notable changes, by milestone. Format follows [Keep a Changelog](https://keepachangelog.com/);
+versions follow [Semantic Versioning](https://semver.org/). Why each change was made is in the
+[decision records](docs/adr/) and [walkthroughs](docs/walkthrough/).
+
+## [1.0.0] - 2026-12-19
+
+First complete release: an invoice goes in, an agent proposes a bill, a person approves it by
+email, and it is written once to QuickBooks with a tamper-evident audit trail.
+
+### M7: release
+- README rewritten for v1.0: architecture diagram, what code enforces vs what the model decides,
+  eval results, cost per invoice (about $0.0015), security, known limitations.
+- Added the M5 walkthrough, the M7 walkthrough and this changelog; eval results the docs cite are
+  now committed.
+- Fixed: the five IAM policies for the events and m6 roles showed as changed whenever the state
+  machine changed. The state machine ARN is now built from its name, so an unrelated workflow
+  change plans as 1 change instead of 6. No permission changed.
+
+### M6: human approval and safe writes ([ADR-0013](docs/adr/0013-approval-by-email-and-safe-writes.md), [walkthrough](docs/walkthrough/M6.md))
+- Added approval by email: a Step Functions callback step, HMAC-signed single-use links, and an
+  approval page. The task token stays in DynamoDB.
+- Added the executor: re-checks the books right before writing, then writes one bill with
+  `requestid` = invoice ID, so a retry can't create a second bill.
+- Added the vendor map: a verified tax ID to vendor link, learned when a person confirms a vendor.
+- Added the hash-chained audit log and its verifier.
+- Fixed, from the first live run (bill 145, 5,407.43 MXN): agent prompt v2 (name-only vendor match
+  is proposed, never a catch-all account); the writer sends QuickBooks' own exchange rate
+  (Intuit fault 2410); only Intuit-side errors (5xx, 429) are retried; a failed Propose or
+  Execute stops at the step so a redrive reruns it.
+- Added `scripts/run.sh` and `scripts/try_approval.py`.
+
+### M5: posting agent ([ADR-0012](docs/adr/0012-posting-agent-read-only-tools.md), [walkthrough](docs/walkthrough/M5.md))
+- Added the posting agent: a forced tool loop with a 6-turn limit and three read-only tools plus
+  `propose_bill`. Code checks every proposal (vendor, tax ID, expense accounts, totals,
+  duplicates) and adds the tax line.
+- Added the QuickBooks sandbox reader (masked tax IDs, rotating refresh token) and fake books for
+  tests and evals.
+- Added the 44-case agent eval. Prompt v2 became the default: 44/44 vs 41/44, 0 unsafe proposals,
+  +$0.00009 per invoice.
+
+### M4: guardrails ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md), [walkthrough](docs/walkthrough/M4.md))
+- Added a 40-invoice prompt-injection eval set and a tripwire: flagged invoices go to a person and
+  never skip to the agent. Haiku scored 100% with 40/40 flagged and 0 false flags on 160 clean
+  invoices.
+- Changed: errors leave the Lambda as a type only; details are logged redacted, so personal data
+  stays out of the workflow history.
+- Added secret controls: gitleaks in pre-commit and CI, GitHub push protection, Claude Code deny
+  rules.
+
+## [0.1.0] - 2026-12-08
+
+Minimum shippable version: upload an invoice, get validated data in DynamoDB.
+
+### M3: AWS pipeline ([ADR-0009](docs/adr/0009-m3-pipeline-design.md), [ADR-0010](docs/adr/0010-claude-api-while-bedrock-blocks-claude-5.md), [walkthrough](docs/walkthrough/M3.md))
+- Added the event-driven pipeline in Terraform: S3 inbox, EventBridge, Step Functions, an extract
+  Lambda, DynamoDB, and one least-privilege role per component.
+- Added a claim-before-work conditional write, so duplicate events never pay for Claude twice.
+- Changed: the Claude API is used while Bedrock doesn't offer Claude 5 models; switching is one
+  setting.
+
+### M2: Claude extraction ([ADR-0005](docs/adr/0005-structured-outputs-and-fallback.md), [ADR-0007](docs/adr/0007-us-mexico-scope.md), [ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md), [walkthrough](docs/walkthrough/M2.md))
+- Added structured-output extraction for US and Mexican PDFs and scans, business-rule validation,
+  and a Sonnet fallback when Haiku's numbers don't add up.
+- Changed: validation rules follow the seller's country, not the currency.
+- Chose the default model from the eval: Haiku → Sonnet fallback, 100% on four sets at about
+  $0.00055 per invoice, 1/18 of Sonnet alone. Fixed a date bug the first eval run found.
+
+### M1: eval set and baseline ([ADR-0003](docs/adr/0003-deterministic-cfdi-parse-first.md), [ADR-0004](docs/adr/0004-eval-design.md), [walkthrough](docs/walkthrough/M1.md))
+- Added the deterministic CFDI XML parser, a synthetic invoice generator with exact answer keys,
+  scanned variants, a regex baseline and the eval runner.
+
+### M0: foundations ([ADR-0001](docs/adr/0001-region-and-claude-endpoint.md), [ADR-0002](docs/adr/0002-api-key-storage.md), [ADR-0006](docs/adr/0006-bedrock-runtime-instead-of-mantle.md), [walkthrough](docs/walkthrough/M0.md))
+- Added the repository, CI, Terraform bootstrap (state bucket, budget alarms) and one wrapper for
+  every model call with cost computed from usage.
+
+[1.0.0]: https://github.com/Esiono/invoiceflow/releases/tag/v1.0.0
+[0.1.0]: https://github.com/Esiono/invoiceflow/releases/tag/v0.1.0

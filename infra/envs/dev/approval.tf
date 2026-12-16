@@ -302,7 +302,7 @@ data "aws_iam_policy_document" "m6" {
     content {
       sid       = "ResumeWorkflow"
       actions   = ["states:SendTaskSuccess", "states:SendTaskFailure"]
-      resources = [aws_sfn_state_machine.pipeline.arn]
+      resources = [local.pipeline_arn]
     }
   }
 }

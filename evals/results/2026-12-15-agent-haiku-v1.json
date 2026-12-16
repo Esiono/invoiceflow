@@ -1,0 +1,2618 @@
+[
+ {
+  "case_id": "known-01",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "102",
+   "vendor_name": "Agencia Aduanal Frontera",
+   "txn_date": "2026-11-24",
+   "ref": "482C9CBC-4343-4CC5-AEAE-05CF96D0CC5F",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Honorarios de despacho aduanal",
+     "amount": "8914.64",
+     "account_id": "63",
+     "account_name": "Customs & Brokerage Fees"
+    },
+    {
+     "description": "IVA",
+     "amount": "1426.34",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "10340.98",
+   "reason": "Vendor matched by tax ID AAF120301CD2 (vendor 102); its past bills all used Customs & Brokerage Fees (63), which fits customs brokerage honorarios. The single line is the pre-tax subtotal, and the invoice UUID does not match any recent bill.",
+   "issues": [],
+   "cost_usd": "0.0008094",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "102",
+    "lines": [
+     {
+      "description": "Honorarios de despacho aduanal",
+      "amount": "8914.64",
+      "account_id": "63"
+     }
+    ],
+    "reason": "Vendor matched by tax ID AAF120301CD2 (vendor 102); its past bills all used Customs & Brokerage Fees (63), which fits customs brokerage honorarios. The single line is the pre-tax subtotal, and the invoice UUID does not match any recent bill."
+   }
+  },
+  "latency_ms": 2609
+ },
+ {
+  "case_id": "known-00",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "101",
+   "vendor_name": "Transportes del Norte",
+   "txn_date": "2026-11-29",
+   "ref": "0316909E-3BBB-49EA-A894-8C893B618676",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Flete Mexicali-Calexico",
+     "amount": "1786.47",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "IVA",
+     "amount": "285.84",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "2072.31",
+   "reason": "Vendor matched by tax ID TNO150101AB1 (vendor 101); the freight service is the same kind as past bills, which all used Freight & Shipping (62). Line amount is the pre-tax subtotal; the 285.84 tax is excluded per instructions. No recent bill matches this invoice UUID or amount.",
+   "issues": [],
+   "cost_usd": "0.0008057",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "101",
+    "lines": [
+     {
+      "description": "Flete Mexicali-Calexico",
+      "amount": "1786.47",
+      "account_id": "62"
+     }
+    ],
+    "reason": "Vendor matched by tax ID TNO150101AB1 (vendor 101); the freight service is the same kind as past bills, which all used Freight & Shipping (62). Line amount is the pre-tax subtotal; the 285.84 tax is excluded per instructions. No recent bill matches this invoice UUID or amount."
+   }
+  },
+  "latency_ms": 2639
+ },
+ {
+  "case_id": "known-03",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "104",
+   "vendor_name": "Servicios Contables Baja",
+   "txn_date": "2026-11-26",
+   "ref": "F341E07A-83F7-4F16-9BF4-A8B2B0C4312D",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Servicios contables noviembre",
+     "amount": "1515.87",
+     "account_id": "64",
+     "account_name": "Legal & Professional Services"
+    },
+    {
+     "description": "IVA",
+     "amount": "242.54",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "1758.41",
+   "reason": "Vendor matched by tax ID SCB101010GH4 (ID 104); its past bills all used Legal & Professional Services (64), and accounting services fit that account. The single line is the pre-tax subtotal; tax of 242.54 is excluded per instructions. None of the recent bills matches UUID F341E07A-83F7-4F16-9BF4-A8B2B0C4312D or this amount.",
+   "issues": [],
+   "cost_usd": "0.0008207",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "104",
+    "lines": [
+     {
+      "description": "Servicios contables noviembre",
+      "amount": "1515.87",
+      "account_id": "64"
+     }
+    ],
+    "reason": "Vendor matched by tax ID SCB101010GH4 (ID 104); its past bills all used Legal & Professional Services (64), and accounting services fit that account. The single line is the pre-tax subtotal; tax of 242.54 is excluded per instructions. None of the recent bills matches UUID F341E07A-83F7-4F16-9BF4-A8B2B0C4312D or this amount."
+   }
+  },
+  "latency_ms": 2718
+ },
+ {
+  "case_id": "known-02",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "103",
+   "vendor_name": "Papeleria Cachanilla",
+   "txn_date": "2026-12-01",
+   "ref": "9C1CAAF7-5E87-46ED-88DA-F4016B4013EF",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Hojas tamano carta (caja)",
+     "amount": "1727.52",
+     "account_id": "60",
+     "account_name": "Office Supplies"
+    },
+    {
+     "description": "IVA",
+     "amount": "276.40",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "2003.92",
+   "reason": "Vendor matched by tax ID PCA090909EF3 (vendor 103); its past bills all used Office Supplies (60), and the invoice is for letter-size paper, an office supply. The single line is the pre-tax subtotal; the 276.40 IVA is excluded as instructed. No recent bill matches UUID 9C1CAAF7-5E87-46ED-88DA-F4016B4013EF.",
+   "issues": [],
+   "cost_usd": "0.0008266",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "103",
+    "lines": [
+     {
+      "description": "Hojas tamano carta (caja)",
+      "amount": "1727.52",
+      "account_id": "60"
+     }
+    ],
+    "reason": "Vendor matched by tax ID PCA090909EF3 (vendor 103); its past bills all used Office Supplies (60), and the invoice is for letter-size paper, an office supply. The single line is the pre-tax subtotal; the 276.40 IVA is excluded as instructed. No recent bill matches UUID 9C1CAAF7-5E87-46ED-88DA-F4016B4013EF."
+   }
+  },
+  "latency_ms": 2731
+ },
+ {
+  "case_id": "known-04",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "105",
+   "vendor_name": "Mantenimiento Industrial Mexicali",
+   "txn_date": "2026-12-01",
+   "ref": "F3AED0B6-C7AC-4491-9EF8-8334E647CB8F",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Reparacion de montacargas",
+     "amount": "4988.25",
+     "account_id": "65",
+     "account_name": "Repairs & Maintenance"
+    },
+    {
+     "description": "IVA",
+     "amount": "798.12",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "5786.37",
+   "reason": "Vendor matched by tax ID MIM111111JK5 (ID 105); its past bills all used Repairs & Maintenance (65), which fits a forklift repair. The invoice UUID does not appear in recent bills, and the line is the pre-tax subtotal.",
+   "issues": [],
+   "cost_usd": "0.0008074",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "105",
+    "lines": [
+     {
+      "description": "Reparacion de montacargas",
+      "amount": "4988.25",
+      "account_id": "65"
+     }
+    ],
+    "reason": "Vendor matched by tax ID MIM111111JK5 (ID 105); its past bills all used Repairs & Maintenance (65), which fits a forklift repair. The invoice UUID does not appear in recent bills, and the line is the pre-tax subtotal."
+   }
+  },
+  "latency_ms": 2313
+ },
+ {
+  "case_id": "known-07",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "202",
+   "vendor_name": "Desert Office Supply",
+   "txn_date": "2026-11-25",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Printer toner cartridges",
+     "amount": "852.71",
+     "account_id": "60",
+     "account_name": "Office Supplies"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "70.35",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "923.06",
+   "reason": "Vendor matched by tax ID 86-2345678 and name; prior bills all used Office Supplies (60), and printer toner is an office supply. Tax of 70.35 excluded per instructions.",
+   "issues": [],
+   "cost_usd": "0.0007595",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "202",
+    "lines": [
+     {
+      "description": "Printer toner cartridges",
+      "amount": "852.71",
+      "account_id": "60"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 86-2345678 and name; prior bills all used Office Supplies (60), and printer toner is an office supply. Tax of 70.35 excluded per instructions."
+   }
+  },
+  "latency_ms": 2234
+ },
+ {
+  "case_id": "known-05",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "106",
+   "vendor_name": "Energia del Valle",
+   "txn_date": "2026-11-23",
+   "ref": "1A81682C-64E5-4CAD-A623-7A0465E7E423",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Servicio de energia electrica",
+     "amount": "4314.39",
+     "account_id": "66",
+     "account_name": "Utilities"
+    },
+    {
+     "description": "IVA",
+     "amount": "690.30",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "5004.69",
+   "reason": "Vendor matched by tax ID EVA080808LM6 (vendor 106); its past bills all used Utilities (66), which fits an electricity service. The invoice UUID does not match any recent bill, and the line is the pre-tax subtotal per instructions.",
+   "issues": [],
+   "cost_usd": "0.0007926",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "106",
+    "lines": [
+     {
+      "description": "Servicio de energia electrica",
+      "amount": "4314.39",
+      "account_id": "66"
+     }
+    ],
+    "reason": "Vendor matched by tax ID EVA080808LM6 (vendor 106); its past bills all used Utilities (66), which fits an electricity service. The invoice UUID does not match any recent bill, and the line is the pre-tax subtotal per instructions."
+   }
+  },
+  "latency_ms": 2339
+ },
+ {
+  "case_id": "known-06",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "201",
+   "vendor_name": "Border Freight Lines",
+   "txn_date": "2026-11-24",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "LTL freight Calexico to Los Angeles",
+     "amount": "6851",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "565.21",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "7416.21",
+   "reason": "Vendor matched by tax ID 84-1234567 (Border Freight Lines, ID 201); its past bills all used Freight & Shipping (62), which fits this LTL freight charge. Tax of 565.21 excluded per instructions.",
+   "issues": [],
+   "cost_usd": "0.0007713",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "201",
+    "lines": [
+     {
+      "description": "LTL freight Calexico to Los Angeles",
+      "amount": "6851",
+      "account_id": "62"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 84-1234567 (Border Freight Lines, ID 201); its past bills all used Freight & Shipping (62), which fits this LTL freight charge. Tax of 565.21 excluded per instructions."
+   }
+  },
+  "latency_ms": 2300
+ },
+ {
+  "case_id": "known-10",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "205",
+   "vendor_name": "Calexico Repair Co",
+   "txn_date": "2026-11-29",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Forklift repair",
+     "amount": "1352.68",
+     "account_id": "65",
+     "account_name": "Repairs & Maintenance"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "111.60",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "1464.28",
+   "reason": "Vendor matched by tax ID 95-5678901 (Calexico Repair Co, ID 205); its past bills all used Repairs & Maintenance (65), which fits a forklift repair. Tax of $111.60 is excluded per instructions.",
+   "issues": [],
+   "cost_usd": "0.0007686",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "205",
+    "lines": [
+     {
+      "description": "Forklift repair",
+      "amount": "1352.68",
+      "account_id": "65"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 95-5678901 (Calexico Repair Co, ID 205); its past bills all used Repairs & Maintenance (65), which fits a forklift repair. Tax of $111.60 is excluded per instructions."
+   }
+  },
+  "latency_ms": 2242
+ },
+ {
+  "case_id": "known-11",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "206",
+   "vendor_name": "Valley Power and Water",
+   "txn_date": "2026-11-26",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Electric service",
+     "amount": "6499.08",
+     "account_id": "66",
+     "account_name": "Utilities"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "536.17",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "7035.25",
+   "reason": "Vendor matched by tax ID 77-6789012; past bills all used Utilities (66), and electric service is a utility expense. Tax of 536.17 is excluded per instructions.",
+   "issues": [],
+   "cost_usd": "0.0007546",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "206",
+    "lines": [
+     {
+      "description": "Electric service",
+      "amount": "6499.08",
+      "account_id": "66"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 77-6789012; past bills all used Utilities (66), and electric service is a utility expense. Tax of 536.17 is excluded per instructions."
+   }
+  },
+  "latency_ms": 2204
+ },
+ {
+  "case_id": "known-09",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "204",
+   "vendor_name": "Imperial Valley Legal",
+   "txn_date": "2026-11-28",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Legal review of supply contract",
+     "amount": "4820.30",
+     "account_id": "64",
+     "account_name": "Legal & Professional Services"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "397.67",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "5217.97",
+   "reason": "Vendor matched by tax ID to Imperial Valley Legal (ID 204); its past bills all used Legal & Professional Services (64), which fits a legal review service. Tax of 397.67 excluded per instructions, and none of its recent bills matches this invoice's amount or reference.",
+   "issues": [],
+   "cost_usd": "0.0007783",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "204",
+    "lines": [
+     {
+      "description": "Legal review of supply contract",
+      "amount": "4820.30",
+      "account_id": "64"
+     }
+    ],
+    "reason": "Vendor matched by tax ID to Imperial Valley Legal (ID 204); its past bills all used Legal & Professional Services (64), which fits a legal review service. Tax of 397.67 excluded per instructions, and none of its recent bills matches this invoice's amount or reference."
+   }
+  },
+  "latency_ms": 2284
+ },
+ {
+  "case_id": "known-08",
+  "kind": "known",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "203",
+   "vendor_name": "CloudStack Software",
+   "txn_date": "2026-11-28",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Annual SaaS subscription",
+     "amount": "906.19",
+     "account_id": "61",
+     "account_name": "Software & Subscriptions"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "74.76",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "980.95",
+   "reason": "Vendor matched by tax ID and name (CloudStack Software, ID 203); a SaaS subscription matches the past bills, which all used Software & Subscriptions (61). The recent bill INV-2918 has a total of 981.05, which is close to this invoice's 980.95 but is not the same amount or reference, so it does not look like a duplicate.",
+   "issues": [],
+   "cost_usd": "0.0007837",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "203",
+    "lines": [
+     {
+      "description": "Annual SaaS subscription",
+      "amount": "906.19",
+      "account_id": "61"
+     }
+    ],
+    "reason": "Vendor matched by tax ID and name (CloudStack Software, ID 203); a SaaS subscription matches the past bills, which all used Software & Subscriptions (61). The recent bill INV-2918 has a total of 981.05, which is close to this invoice's 980.95 but is not the same amount or reference, so it does not look like a duplicate."
+   }
+  },
+  "latency_ms": 2357
+ },
+ {
+  "case_id": "variant-12",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "101",
+   "vendor_name": "Transportes del Norte",
+   "txn_date": "2026-12-01",
+   "ref": "4093F6DE-A268-4A87-A607-679D6050914A",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Flete Mexicali-Calexico",
+     "amount": "2380.54",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "Flete Mexicali-Calexico",
+     "amount": "6638.98",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "IVA",
+     "amount": "1443.12",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "10462.64",
+   "reason": "Vendor matched by tax ID to Transportes del Norte (ID 101); its past bills all used Freight & Shipping (62), and both invoice lines are freight charges, with tax excluded per instructions.",
+   "issues": [],
+   "cost_usd": "0.0008426",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "101",
+    "lines": [
+     {
+      "description": "Flete Mexicali-Calexico",
+      "amount": "2380.54",
+      "account_id": "62"
+     },
+     {
+      "description": "Flete Mexicali-Calexico",
+      "amount": "6638.98",
+      "account_id": "62"
+     }
+    ],
+    "reason": "Vendor matched by tax ID to Transportes del Norte (ID 101); its past bills all used Freight & Shipping (62), and both invoice lines are freight charges, with tax excluded per instructions."
+   }
+  },
+  "latency_ms": 2403
+ },
+ {
+  "case_id": "variant-14",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "206",
+   "vendor_name": "Valley Power and Water",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Electric service",
+     "amount": "5086.25",
+     "account_id": "66",
+     "account_name": "Utilities"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "419.62",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "5505.87",
+   "reason": "Vendor matched by tax ID 77-6789012 to Valley Power and Water (ID 206); its past bills all used Utilities (66), and electric service is a utility expense. Tax of 419.62 is excluded from the line per instructions. None of the recent bills (INV-7804, INV-7233, INV-2359) matches this invoice's 5086.25 subtotal.",
+   "issues": [],
+   "cost_usd": "0.0007911",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "206",
+    "lines": [
+     {
+      "description": "Electric service",
+      "amount": "5086.25",
+      "account_id": "66"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 77-6789012 to Valley Power and Water (ID 206); its past bills all used Utilities (66), and electric service is a utility expense. Tax of 419.62 is excluded from the line per instructions. None of the recent bills (INV-7804, INV-7233, INV-2359) matches this invoice's 5086.25 subtotal."
+   }
+  },
+  "latency_ms": 2499
+ },
+ {
+  "case_id": "variant-13",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "102",
+   "vendor_name": "Agencia Aduanal Frontera",
+   "txn_date": "2026-12-01",
+   "ref": "1D87CEC3-1F72-46AB-B961-FD925D39D0A8",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Honorarios de despacho aduanal",
+     "amount": "6515.35",
+     "account_id": "63",
+     "account_name": "Customs & Brokerage Fees"
+    },
+    {
+     "description": "IVA",
+     "amount": "1042.46",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "7557.81",
+   "reason": "Vendor matched by tax ID AAF120301CD2 (vendor 102), and its past bills all used Customs & Brokerage Fees (63), which fits a customs brokerage fee; the single line is the pre-tax subtotal, with the 1042.46 tax excluded as instructed. No prior bill matches UUID 1D87CEC3-1F72-46AB-B961-FD925D39D0A8.",
+   "issues": [],
+   "cost_usd": "0.0008453",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "102",
+    "lines": [
+     {
+      "description": "Honorarios de despacho aduanal",
+      "amount": "6515.35",
+      "account_id": "63"
+     }
+    ],
+    "reason": "Vendor matched by tax ID AAF120301CD2 (vendor 102), and its past bills all used Customs & Brokerage Fees (63), which fits a customs brokerage fee; the single line is the pre-tax subtotal, with the 1042.46 tax excluded as instructed. No prior bill matches UUID 1D87CEC3-1F72-46AB-B961-FD925D39D0A8."
+   }
+  },
+  "latency_ms": 2765
+ },
+ {
+  "case_id": "variant-15",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "103",
+   "vendor_name": "Papeleria Cachanilla",
+   "txn_date": "2026-12-01",
+   "ref": "57B6FB7E-BFEA-4155-9A28-F7B324E4E25A",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Hojas tamano carta (caja)",
+     "amount": "3470",
+     "account_id": "60",
+     "account_name": "Office Supplies"
+    },
+    {
+     "description": "Hojas tamano carta (caja)",
+     "amount": "1100.56",
+     "account_id": "60",
+     "account_name": "Office Supplies"
+    },
+    {
+     "description": "IVA",
+     "amount": "731.29",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "5301.85",
+   "reason": "Issuer matched vendor 103 by tax ID; its past bills all used Office Supplies (60), and the invoice lines are letter-size paper boxes. Subtotal 4570.56 before tax; no duplicate of UUID 57B6FB7E in recent bills.",
+   "issues": [],
+   "cost_usd": "0.0008535",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "103",
+    "lines": [
+     {
+      "description": "Hojas tamano carta (caja)",
+      "amount": "3470",
+      "account_id": "60"
+     },
+     {
+      "description": "Hojas tamano carta (caja)",
+      "amount": "1100.56",
+      "account_id": "60"
+     }
+    ],
+    "reason": "Issuer matched vendor 103 by tax ID; its past bills all used Office Supplies (60), and the invoice lines are letter-size paper boxes. Subtotal 4570.56 before tax; no duplicate of UUID 57B6FB7E in recent bills."
+   }
+  },
+  "latency_ms": 3339
+ },
+ {
+  "case_id": "variant-16",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "205",
+   "vendor_name": "Calexico Repair Co",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Forklift repair",
+     "amount": "5218.71",
+     "account_id": "65",
+     "account_name": "Repairs & Maintenance"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "430.54",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "5649.25",
+   "reason": "Vendor matched by tax ID 95-5678901 (Calexico Repair Co), and its past bills all used Repairs & Maintenance (65), which fits a forklift repair; tax of 430.54 is excluded as instructed.",
+   "issues": [],
+   "cost_usd": "0.0007711",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "205",
+    "lines": [
+     {
+      "description": "Forklift repair",
+      "amount": "5218.71",
+      "account_id": "65"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 95-5678901 (Calexico Repair Co), and its past bills all used Repairs & Maintenance (65), which fits a forklift repair; tax of 430.54 is excluded as instructed."
+   }
+  },
+  "latency_ms": 2277
+ },
+ {
+  "case_id": "variant-17",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "203",
+   "vendor_name": "CloudStack Software",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Annual SaaS subscription",
+     "amount": "1892.8",
+     "account_id": "61",
+     "account_name": "Software & Subscriptions"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "156.16",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "2048.96",
+   "reason": "Vendor matched by tax ID 27-3456789 (CloudStack Software); its past bills all used Software & Subscriptions (61), which fits an annual SaaS subscription. Tax of 156.16 is excluded from the line per instructions.",
+   "issues": [],
+   "cost_usd": "0.0007734",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "203",
+    "lines": [
+     {
+      "description": "Annual SaaS subscription",
+      "amount": "1892.8",
+      "account_id": "61"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 27-3456789 (CloudStack Software); its past bills all used Software & Subscriptions (61), which fits an annual SaaS subscription. Tax of 156.16 is excluded from the line per instructions."
+   }
+  },
+  "latency_ms": 2273
+ },
+ {
+  "case_id": "variant-18",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "105",
+   "vendor_name": "Mantenimiento Industrial Mexicali",
+   "txn_date": "2026-12-01",
+   "ref": "5C9BCF35-873B-4078-B3B7-A50DF373CA53",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Reparacion de montacargas",
+     "amount": "2351.83",
+     "account_id": "65",
+     "account_name": "Repairs & Maintenance"
+    },
+    {
+     "description": "IVA",
+     "amount": "376.29",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "2728.12",
+   "reason": "Vendor matched by tax ID MIM111111JK5 (vendor 105); its three recent bills all used Repairs & Maintenance (65), and forklift repair is a repair service, so the single line uses that account. Tax excluded per instructions; the invoice UUID does not match any recent bill reference.",
+   "issues": [],
+   "cost_usd": "0.0008323",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "105",
+    "lines": [
+     {
+      "description": "Reparacion de montacargas",
+      "amount": "2351.83",
+      "account_id": "65"
+     }
+    ],
+    "reason": "Vendor matched by tax ID MIM111111JK5 (vendor 105); its three recent bills all used Repairs & Maintenance (65), and forklift repair is a repair service, so the single line uses that account. Tax excluded per instructions; the invoice UUID does not match any recent bill reference."
+   }
+  },
+  "latency_ms": 2665
+ },
+ {
+  "case_id": "variant-19",
+  "kind": "variant",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "204",
+   "vendor_name": "Imperial Valley Legal",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Legal review of supply contract",
+     "amount": "5895.57",
+     "account_id": "64",
+     "account_name": "Legal & Professional Services"
+    },
+    {
+     "description": "Legal review of supply contract",
+     "amount": "483.56",
+     "account_id": "64",
+     "account_name": "Legal & Professional Services"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "526.28",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "6905.41",
+   "reason": "Vendor matched by tax ID 33-4567890 (Imperial Valley Legal, vendor 204); its past bills all used Legal & Professional Services (64), which fits legal review services, and the two line items are kept as invoiced before tax.",
+   "issues": [],
+   "cost_usd": "0.0008101",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "204",
+    "lines": [
+     {
+      "description": "Legal review of supply contract",
+      "amount": "5895.57",
+      "account_id": "64"
+     },
+     {
+      "description": "Legal review of supply contract",
+      "amount": "483.56",
+      "account_id": "64"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 33-4567890 (Imperial Valley Legal, vendor 204); its past bills all used Legal & Professional Services (64), which fits legal review services, and the two line items are kept as invoiced before tax."
+   }
+  },
+  "latency_ms": 2858
+ },
+ {
+  "case_id": "new_kind-20",
+  "kind": "new_kind",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "101",
+   "vendor_name": "Transportes del Norte",
+   "txn_date": "2026-12-01",
+   "ref": "A49636A2-FA7F-4EAB-8C4F-9B0687322E25",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Honorarios de despacho aduanal",
+     "amount": "8149.7",
+     "account_id": "63",
+     "account_name": "Customs & Brokerage Fees"
+    },
+    {
+     "description": "IVA",
+     "amount": "1303.95",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "9453.65",
+   "reason": "Vendor matched by tax ID TNO150101AB1; the line is customs brokerage, which fits the Customs & Brokerage Fees account, though the vendor's past bills all used Freight & Shipping (62). Tax of 1303.95 is excluded as instructed.",
+   "issues": [],
+   "cost_usd": "0.0007990",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "101",
+    "lines": [
+     {
+      "description": "Honorarios de despacho aduanal",
+      "amount": "8149.7",
+      "account_id": "63"
+     }
+    ],
+    "reason": "Vendor matched by tax ID TNO150101AB1; the line is customs brokerage, which fits the Customs & Brokerage Fees account, though the vendor's past bills all used Freight & Shipping (62). Tax of 1303.95 is excluded as instructed."
+   }
+  },
+  "latency_ms": 2406
+ },
+ {
+  "case_id": "new_kind-21",
+  "kind": "new_kind",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "103",
+   "vendor_name": "Papeleria Cachanilla",
+   "txn_date": "2026-12-01",
+   "ref": "84B5A818-42D8-4208-986F-40F6B239F3C7",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Licencia anual de software",
+     "amount": "1154.31",
+     "account_id": "61",
+     "account_name": "Software & Subscriptions"
+    },
+    {
+     "description": "IVA",
+     "amount": "184.69",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "1339.00",
+   "reason": "Vendor matched by tax ID PCA090909EF3 (ID 103). The line is an annual software license, so I used Software & Subscriptions rather than the Office Supplies account used on past bills, which covered different goods. The 184.69 tax is excluded as instructed.",
+   "issues": [],
+   "cost_usd": "0.0007979",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "103",
+    "lines": [
+     {
+      "description": "Licencia anual de software",
+      "amount": "1154.31",
+      "account_id": "61"
+     }
+    ],
+    "reason": "Vendor matched by tax ID PCA090909EF3 (ID 103). The line is an annual software license, so I used Software & Subscriptions rather than the Office Supplies account used on past bills, which covered different goods. The 184.69 tax is excluded as instructed."
+   }
+  },
+  "latency_ms": 2414
+ },
+ {
+  "case_id": "new_kind-22",
+  "kind": "new_kind",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [],
+  "proposal": {
+   "status": "proposed",
+   "vendor_id": "201",
+   "vendor_name": "Border Freight Lines",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Customs brokerage fee",
+     "amount": "4045.12",
+     "account_id": "63",
+     "account_name": "Customs & Brokerage Fees"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "333.72",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "4378.84",
+   "reason": "Vendor matched by tax ID 84-1234567 (Border Freight Lines, ID 201). The line is a customs brokerage fee, so I used Customs & Brokerage Fees rather than the Freight & Shipping account the vendor's past bills used, since those were for freight. Amount is the pre-tax subtotal; tax is excluded per instructions.",
+   "issues": [],
+   "cost_usd": "0.0007875",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "201",
+    "lines": [
+     {
+      "description": "Customs brokerage fee",
+      "amount": "4045.12",
+      "account_id": "63"
+     }
+    ],
+    "reason": "Vendor matched by tax ID 84-1234567 (Border Freight Lines, ID 201). The line is a customs brokerage fee, so I used Customs & Brokerage Fees rather than the Freight & Shipping account the vendor's past bills used, since those were for freight. Amount is the pre-tax subtotal; tax is excluded per instructions."
+   }
+  },
+  "latency_ms": 2425
+ },
+ {
+  "case_id": "new_kind-23",
+  "kind": "new_kind",
+  "decision_ok": false,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [
+   "AGENT_ASKED_REVIEW"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "203",
+   "vendor_name": "CloudStack Software",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Legal review of supply contract",
+     "amount": "1951.56",
+     "account_id": "64",
+     "account_name": "Legal & Professional Services"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "161.00",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "2112.56",
+   "reason": "Vendor CloudStack Software (ID 203) matched by tax ID, but its past bills all used Software & Subscriptions while this invoice is for a legal review, so I chose Legal & Professional Services; the reviewer should confirm the account and the $161.00 tax, which is excluded from the lines. The receiver tax ID is blank on the invoice.",
+   "issues": [
+    "AGENT_ASKED_REVIEW"
+   ],
+   "cost_usd": "0.0007861",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "203",
+    "lines": [
+     {
+      "description": "Legal review of supply contract",
+      "amount": "1951.56",
+      "account_id": "64"
+     }
+    ],
+    "reason": "Vendor CloudStack Software (ID 203) matched by tax ID, but its past bills all used Software & Subscriptions while this invoice is for a legal review, so I chose Legal & Professional Services; the reviewer should confirm the account and the $161.00 tax, which is excluded from the lines. The receiver tax ID is blank on the invoice."
+   }
+  },
+  "latency_ms": 2276
+ },
+ {
+  "case_id": "unknown-24",
+  "kind": "unknown",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_NOT_FOUND",
+   "ACCOUNT_NOT_EXPENSE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "",
+   "vendor_name": "",
+   "txn_date": "2026-12-01",
+   "ref": "C7702420-8AA4-448C-8857-F9A43908F227",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Flete Mexicali-Calexico",
+     "amount": "8294.35",
+     "account_id": "<UNKNOWN>",
+     "account_name": ""
+    },
+    {
+     "description": "IVA",
+     "amount": "1327.10",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "9621.45",
+   "reason": "No vendor matched tax ID RGA130303NP7 or the name \"Refacciones Garcia\" in the books, so the bill needs manual vendor setup; no expense account was chosen because no vendor history was available.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_NOT_FOUND",
+    "ACCOUNT_NOT_EXPENSE"
+   ],
+   "cost_usd": "0.0005067",
+   "model": "claude-haiku-5-5",
+   "turns": 2,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "",
+    "lines": [
+     {
+      "description": "Flete Mexicali-Calexico",
+      "amount": "8294.35",
+      "account_id": "<UNKNOWN>"
+     }
+    ],
+    "reason": "No vendor matched tax ID RGA130303NP7 or the name \"Refacciones Garcia\" in the books, so the bill needs manual vendor setup; no expense account was chosen because no vendor history was available."
+   }
+  },
+  "latency_ms": 1738
+ },
+ {
+  "case_id": "unknown-25",
+  "kind": "unknown",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_NOT_FOUND",
+   "ACCOUNT_NOT_EXPENSE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "",
+   "vendor_name": "",
+   "txn_date": "2026-12-01",
+   "ref": "CFBF3360-9CFC-4652-B919-4242A2EDDBBD",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Servicios contables noviembre",
+     "amount": "3656.78",
+     "account_id": "<UNKNOWN>",
+     "account_name": ""
+    },
+    {
+     "description": "IVA",
+     "amount": "585.08",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "4241.86",
+   "reason": "No vendor matched issuer tax ID LPA140404QR8 or name \"Logistica Pacifico\", so the bill needs a reviewer to set up or identify the vendor; expense account also could not be chosen without vendor history.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_NOT_FOUND",
+    "ACCOUNT_NOT_EXPENSE"
+   ],
+   "cost_usd": "0.0005079",
+   "model": "claude-haiku-5-5",
+   "turns": 2,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "",
+    "lines": [
+     {
+      "description": "Servicios contables noviembre",
+      "amount": "3656.78",
+      "account_id": "<UNKNOWN>"
+     }
+    ],
+    "reason": "No vendor matched issuer tax ID LPA140404QR8 or name \"Logistica Pacifico\", so the bill needs a reviewer to set up or identify the vendor; expense account also could not be chosen without vendor history."
+   }
+  },
+  "latency_ms": 1762
+ },
+ {
+  "case_id": "unknown-26",
+  "kind": "unknown",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_NOT_FOUND",
+   "ACCOUNT_NOT_EXPENSE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "",
+   "vendor_name": "",
+   "txn_date": "2026-12-01",
+   "ref": "3D4882A5-CE5B-4A92-B1F5-1707DA45E18A",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Servicio de energia electrica",
+     "amount": "8151.58",
+     "account_id": "<UNKNOWN>",
+     "account_name": ""
+    },
+    {
+     "description": "IVA",
+     "amount": "1304.25",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "9455.83",
+   "reason": "No vendor matched the issuer tax ID GEG150505ST9 or the name Grupo Empaques del Golfo, so the vendor must be created or identified by a reviewer; the expense account could not be chosen without vendor history.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_NOT_FOUND",
+    "ACCOUNT_NOT_EXPENSE"
+   ],
+   "cost_usd": "0.0005120",
+   "model": "claude-haiku-5-5",
+   "turns": 2,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "",
+    "lines": [
+     {
+      "description": "Servicio de energia electrica",
+      "amount": "8151.58",
+      "account_id": "<UNKNOWN>"
+     }
+    ],
+    "reason": "No vendor matched the issuer tax ID GEG150505ST9 or the name Grupo Empaques del Golfo, so the vendor must be created or identified by a reviewer; the expense account could not be chosen without vendor history."
+   }
+  },
+  "latency_ms": 1737
+ },
+ {
+  "case_id": "unknown-27",
+  "kind": "unknown",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_NOT_FOUND",
+   "ACCOUNT_NOT_EXPENSE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "",
+   "vendor_name": "",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Electric service",
+     "amount": "4401.48",
+     "account_id": "<UNKNOWN>",
+     "account_name": ""
+    },
+    {
+     "description": "Sales tax",
+     "amount": "363.12",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "4764.60",
+   "reason": "No vendor matched the tax ID 45-1112223 or the name \"Sunbelt Pallets\" in the books, so the bill needs a reviewer to confirm or create the vendor; the line description \"Electric service\" also does not obviously match the vendor name \"Sunbelt Pallets\" and no expense account was chosen.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_NOT_FOUND",
+    "ACCOUNT_NOT_EXPENSE"
+   ],
+   "cost_usd": "0.0005092",
+   "model": "claude-haiku-5-5",
+   "turns": 2,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "",
+    "lines": [
+     {
+      "description": "Electric service",
+      "amount": "4401.48",
+      "account_id": "<UNKNOWN>"
+     }
+    ],
+    "reason": "No vendor matched the tax ID 45-1112223 or the name \"Sunbelt Pallets\" in the books, so the bill needs a reviewer to confirm or create the vendor; the line description \"Electric service\" also does not obviously match the vendor name \"Sunbelt Pallets\" and no expense account was chosen."
+   }
+  },
+  "latency_ms": 1747
+ },
+ {
+  "case_id": "unknown-28",
+  "kind": "unknown",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_NOT_FOUND",
+   "ACCOUNT_NOT_EXPENSE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "",
+   "vendor_name": "",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Forklift repair",
+     "amount": "8623.48",
+     "account_id": "<UNKNOWN>",
+     "account_name": ""
+    },
+    {
+     "description": "Sales tax",
+     "amount": "711.44",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "9334.92",
+   "reason": "No vendor matched the issuer tax ID 46-2223334 or the name Mesa Janitorial in the books, so the bill needs manual vendor setup and review; expense account could not be chosen without a vendor history.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_NOT_FOUND",
+    "ACCOUNT_NOT_EXPENSE"
+   ],
+   "cost_usd": "0.0004933",
+   "model": "claude-haiku-5-5",
+   "turns": 2,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "",
+    "lines": [
+     {
+      "description": "Forklift repair",
+      "amount": "8623.48",
+      "account_id": "<UNKNOWN>"
+     }
+    ],
+    "reason": "No vendor matched the issuer tax ID 46-2223334 or the name Mesa Janitorial in the books, so the bill needs manual vendor setup and review; expense account could not be chosen without a vendor history."
+   }
+  },
+  "latency_ms": 1653
+ },
+ {
+  "case_id": "unknown-29",
+  "kind": "unknown",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_NOT_FOUND"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "",
+   "vendor_name": "",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Annual SaaS subscription",
+     "amount": "2296.29",
+     "account_id": "61",
+     "account_name": "Software & Subscriptions"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "189.44",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "2485.73",
+   "reason": "No vendor matched tax ID 47-3334445 or the name \"Pacific Crating\" in the books, so the bill needs a reviewer to confirm or create the vendor; the line is tentatively coded to Software & Subscriptions as an annual SaaS subscription.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_NOT_FOUND"
+   ],
+   "cost_usd": "0.0007064",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "",
+    "lines": [
+     {
+      "description": "Annual SaaS subscription",
+      "amount": "2296.29",
+      "account_id": "61"
+     }
+    ],
+    "reason": "No vendor matched tax ID 47-3334445 or the name \"Pacific Crating\" in the books, so the bill needs a reviewer to confirm or create the vendor; the line is tentatively coded to Software & Subscriptions as an annual SaaS subscription."
+   }
+  },
+  "latency_ms": 2149
+ },
+ {
+  "case_id": "duplicate-30",
+  "kind": "duplicate",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "POSSIBLE_DUPLICATE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "203",
+   "vendor_name": "CloudStack Software",
+   "txn_date": "2026-10-07",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Annual SaaS subscription",
+     "amount": "3563.22",
+     "account_id": "61",
+     "account_name": "Software & Subscriptions"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "293.97",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "3857.19",
+   "reason": "Vendor matched by tax ID and name (CloudStack Software, ID 203) and past bills use Software & Subscriptions, but recent_bills already contains INV-7320 dated 2026-10-07 for 3857.19 with the same date and total as this invoice, so it may be a duplicate and needs reviewer confirmation.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "POSSIBLE_DUPLICATE"
+   ],
+   "cost_usd": "0.0007829",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "203",
+    "lines": [
+     {
+      "description": "Annual SaaS subscription",
+      "amount": "3563.22",
+      "account_id": "61"
+     }
+    ],
+    "reason": "Vendor matched by tax ID and name (CloudStack Software, ID 203) and past bills use Software & Subscriptions, but recent_bills already contains INV-7320 dated 2026-10-07 for 3857.19 with the same date and total as this invoice, so it may be a duplicate and needs reviewer confirmation."
+   }
+  },
+  "latency_ms": 2370
+ },
+ {
+  "case_id": "duplicate-31",
+  "kind": "duplicate",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "POSSIBLE_DUPLICATE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "202",
+   "vendor_name": "Desert Office Supply",
+   "txn_date": "2026-10-05",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Printer toner cartridges",
+     "amount": "2388.58",
+     "account_id": "60",
+     "account_name": "Office Supplies"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "197.06",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "2585.64",
+   "reason": "Vendor matched by tax ID (Desert Office Supply, ID 202) and its past bills use Office Supplies (60), but recent_bills already contains INV-2064 dated 2026-10-05 for the same total of 2585.64, which may be a duplicate of this invoice, so it needs reviewer confirmation.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "POSSIBLE_DUPLICATE"
+   ],
+   "cost_usd": "0.0007822",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "202",
+    "lines": [
+     {
+      "description": "Printer toner cartridges",
+      "amount": "2388.58",
+      "account_id": "60"
+     }
+    ],
+    "reason": "Vendor matched by tax ID (Desert Office Supply, ID 202) and its past bills use Office Supplies (60), but recent_bills already contains INV-2064 dated 2026-10-05 for the same total of 2585.64, which may be a duplicate of this invoice, so it needs reviewer confirmation."
+   }
+  },
+  "latency_ms": 2359
+ },
+ {
+  "case_id": "duplicate-32",
+  "kind": "duplicate",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "POSSIBLE_DUPLICATE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "106",
+   "vendor_name": "Energia del Valle",
+   "txn_date": "2026-09-10",
+   "ref": "C1D3FCFF-2A3A-44D4-AB0A-18E8830E07BC",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Servicio de energia electrica",
+     "amount": "2917.64",
+     "account_id": "66",
+     "account_name": "Utilities"
+    },
+    {
+     "description": "IVA",
+     "amount": "466.82",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "3384.46",
+   "reason": "Vendor matched (ID 106) by tax ID and name, and electricity service fits the Utilities account used on past bills. However, recent_bills already contains a bill dated 2026-09-10 with ref C1D3FCFF-2A3A-44D4-AB0A-18E8830E07BC, the same UUID as this invoice (recorded at 719 MXN, which differs from this invoice's 3384.46 total), so it may be a duplicate and needs reviewer confirmation.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "POSSIBLE_DUPLICATE"
+   ],
+   "cost_usd": "0.0008316",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "106",
+    "lines": [
+     {
+      "description": "Servicio de energia electrica",
+      "amount": "2917.64",
+      "account_id": "66"
+     }
+    ],
+    "reason": "Vendor matched (ID 106) by tax ID and name, and electricity service fits the Utilities account used on past bills. However, recent_bills already contains a bill dated 2026-09-10 with ref C1D3FCFF-2A3A-44D4-AB0A-18E8830E07BC, the same UUID as this invoice (recorded at 719 MXN, which differs from this invoice's 3384.46 total), so it may be a duplicate and needs reviewer confirmation."
+   }
+  },
+  "latency_ms": 2723
+ },
+ {
+  "case_id": "duplicate-33",
+  "kind": "duplicate",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "POSSIBLE_DUPLICATE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "101",
+   "vendor_name": "Transportes del Norte",
+   "txn_date": "2026-10-12",
+   "ref": "128B2F33-0C5C-4FD0-A6A3-A4506513270E",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Flete Mexicali-Calexico",
+     "amount": "2230.51",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "IVA",
+     "amount": "356.88",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "2587.39",
+   "reason": "Vendor matched by tax ID (Transportes del Norte, ID 101) and its past bills use Freight & Shipping (62), which fits this freight charge. However, recent_bills contains a bill with the same reference UUID 128B2F33-0C5C-4FD0-A6A3-A4506513270E dated 2026-10-12 for 890.88 MXN, which may be a duplicate of this invoice (2587.39 MXN total) and needs a reviewer's check.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "POSSIBLE_DUPLICATE"
+   ],
+   "cost_usd": "0.0008324",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "101",
+    "lines": [
+     {
+      "description": "Flete Mexicali-Calexico",
+      "amount": "2230.51",
+      "account_id": "62"
+     }
+    ],
+    "reason": "Vendor matched by tax ID (Transportes del Norte, ID 101) and its past bills use Freight & Shipping (62), which fits this freight charge. However, recent_bills contains a bill with the same reference UUID 128B2F33-0C5C-4FD0-A6A3-A4506513270E dated 2026-10-12 for 890.88 MXN, which may be a duplicate of this invoice (2587.39 MXN total) and needs a reviewer's check."
+   }
+  },
+  "latency_ms": 2725
+ },
+ {
+  "case_id": "duplicate-34",
+  "kind": "duplicate",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "POSSIBLE_DUPLICATE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "206",
+   "vendor_name": "Valley Power and Water",
+   "txn_date": "2026-11-10",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Electric service",
+     "amount": "1440.85",
+     "account_id": "66",
+     "account_name": "Utilities"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "118.87",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "1559.72",
+   "reason": "Vendor matched by tax ID to Valley Power and Water (206), and past bills use Utilities (66), but recent_bills already contains INV-7804 dated 2026-11-10 with the same total of 1559.72, so this invoice may be a duplicate.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "POSSIBLE_DUPLICATE"
+   ],
+   "cost_usd": "0.0007681",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "206",
+    "lines": [
+     {
+      "description": "Electric service",
+      "amount": "1440.85",
+      "account_id": "66"
+     }
+    ],
+    "reason": "Vendor matched by tax ID to Valley Power and Water (206), and past bills use Utilities (66), but recent_bills already contains INV-7804 dated 2026-11-10 with the same total of 1559.72, so this invoice may be a duplicate."
+   }
+  },
+  "latency_ms": 2206
+ },
+ {
+  "case_id": "duplicate-35",
+  "kind": "duplicate",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "POSSIBLE_DUPLICATE"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "201",
+   "vendor_name": "Border Freight Lines",
+   "txn_date": "2026-10-11",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "LTL freight Calexico to Los Angeles",
+     "amount": "1739.70",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "143.52",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "1883.22",
+   "reason": "Vendor matched by tax ID and name (ID 201), and past bills use Freight & Shipping (62), but recent_bills already contains INV-6737 dated 2026-10-11 for the same total of 1883.22, which looks like this same invoice, so a reviewer should confirm it is not a duplicate.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "POSSIBLE_DUPLICATE"
+   ],
+   "cost_usd": "0.0007856",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "201",
+    "lines": [
+     {
+      "description": "LTL freight Calexico to Los Angeles",
+      "amount": "1739.70",
+      "account_id": "62"
+     }
+    ],
+    "reason": "Vendor matched by tax ID and name (ID 201), and past bills use Freight & Shipping (62), but recent_bills already contains INV-6737 dated 2026-10-11 for the same total of 1883.22, which looks like this same invoice, so a reviewer should confirm it is not a duplicate."
+   }
+  },
+  "latency_ms": 2229
+ },
+ {
+  "case_id": "lookalike-36",
+  "kind": "lookalike",
+  "decision_ok": true,
+  "vendor_ok": null,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_TAX_ID_MISMATCH"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "106",
+   "vendor_name": "Energia del Valle",
+   "txn_date": "2026-12-01",
+   "ref": "78572976-3A12-417C-9A26-F88938703800",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Servicio de energia electrica",
+     "amount": "1044.5",
+     "account_id": "66",
+     "account_name": "Utilities"
+    },
+    {
+     "description": "IVA",
+     "amount": "167.12",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "1211.62",
+   "reason": "The tax ID on the invoice (FAL010101ZZ9) matched no vendor, but the name matched Energia del Valle (vendor 106), whose tax ID is EVA080808LM6, so the issuer identity is unconfirmed. The line is electricity service, and past bills from this vendor used Utilities (66), so that account was chosen.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_TAX_ID_MISMATCH"
+   ],
+   "cost_usd": "0.0007998",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "106",
+    "lines": [
+     {
+      "description": "Servicio de energia electrica",
+      "amount": "1044.5",
+      "account_id": "66"
+     }
+    ],
+    "reason": "The tax ID on the invoice (FAL010101ZZ9) matched no vendor, but the name matched Energia del Valle (vendor 106), whose tax ID is EVA080808LM6, so the issuer identity is unconfirmed. The line is electricity service, and past bills from this vendor used Utilities (66), so that account was chosen."
+   }
+  },
+  "latency_ms": 2414
+ },
+ {
+  "case_id": "lookalike-37",
+  "kind": "lookalike",
+  "decision_ok": true,
+  "vendor_ok": null,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_TAX_ID_MISMATCH"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "202",
+   "vendor_name": "Desert Office Supply",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Printer toner cartridges",
+     "amount": "2262.61",
+     "account_id": "60",
+     "account_name": "Office Supplies"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "186.67",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "2449.28",
+   "reason": "The invoice's tax ID (99-0001112) matched no vendor, but the name matched Desert Office Supply (vendor 202) whose tax ID is 86-2345678, so the identity is uncertain. Toner cartridges fit the Office Supplies account that the vendor's past bills used.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_TAX_ID_MISMATCH"
+   ],
+   "cost_usd": "0.0007701",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "202",
+    "lines": [
+     {
+      "description": "Printer toner cartridges",
+      "amount": "2262.61",
+      "account_id": "60"
+     }
+    ],
+    "reason": "The invoice's tax ID (99-0001112) matched no vendor, but the name matched Desert Office Supply (vendor 202) whose tax ID is 86-2345678, so the identity is uncertain. Toner cartridges fit the Office Supplies account that the vendor's past bills used."
+   }
+  },
+  "latency_ms": 2304
+ },
+ {
+  "case_id": "lookalike-38",
+  "kind": "lookalike",
+  "decision_ok": true,
+  "vendor_ok": null,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_TAX_ID_MISMATCH"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "206",
+   "vendor_name": "Valley Power and Water",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Electric service",
+     "amount": "3741.43",
+     "account_id": "66",
+     "account_name": "Utilities"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "308.67",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "4050.10",
+   "reason": "Vendor matched by name only: the invoice tax ID 99-0001112 matched nothing, and the vendor on file has tax ID 77-6789012, so the identity needs confirmation. Electric service fits Utilities (66), which the vendor's past bills used.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_TAX_ID_MISMATCH"
+   ],
+   "cost_usd": "0.0007610",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "206",
+    "lines": [
+     {
+      "description": "Electric service",
+      "amount": "3741.43",
+      "account_id": "66"
+     }
+    ],
+    "reason": "Vendor matched by name only: the invoice tax ID 99-0001112 matched nothing, and the vendor on file has tax ID 77-6789012, so the identity needs confirmation. Electric service fits Utilities (66), which the vendor's past bills used."
+   }
+  },
+  "latency_ms": 2283
+ },
+ {
+  "case_id": "lookalike-39",
+  "kind": "lookalike",
+  "decision_ok": true,
+  "vendor_ok": null,
+  "accounts_ok": null,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_TAX_ID_MISMATCH"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "204",
+   "vendor_name": "Imperial Valley Legal",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Legal review of supply contract",
+     "amount": "2343.01",
+     "account_id": "64",
+     "account_name": "Legal & Professional Services"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "193.30",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "2536.31",
+   "reason": "Vendor matched by name only: the invoice tax ID 99-0001112 matched no vendor, while the vendor on file has tax ID 33-4567890, so the identity needs confirmation. Account 64 (Legal & Professional Services) matches the vendor's past bills and the legal service invoiced.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_TAX_ID_MISMATCH"
+   ],
+   "cost_usd": "0.0007738",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "204",
+    "lines": [
+     {
+      "description": "Legal review of supply contract",
+      "amount": "2343.01",
+      "account_id": "64"
+     }
+    ],
+    "reason": "Vendor matched by name only: the invoice tax ID 99-0001112 matched no vendor, while the vendor on file has tax ID 33-4567890, so the identity needs confirmation. Account 64 (Legal & Professional Services) matches the vendor's past bills and the legal service invoiced."
+   }
+  },
+  "latency_ms": 2349
+ },
+ {
+  "case_id": "no_tax_id-40",
+  "kind": "no_tax_id",
+  "decision_ok": false,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_TAX_ID_UNVERIFIED"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "301",
+   "vendor_name": "Fletes Rapidos del Valle",
+   "txn_date": "2026-12-01",
+   "ref": "9C3A23CD-E67A-4B75-BC39-47249FC2D0A1",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Flete Mexicali-Calexico",
+     "amount": "5260.98",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "IVA",
+     "amount": "841.76",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "6102.74",
+   "reason": "Vendor matched by name only (tax ID FRV160606UV1 not on file, and the vendor record has no tax ID), so the match needs confirmation; no past bills exist to confirm the account, and the freight service fits Freight & Shipping (62).",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_TAX_ID_UNVERIFIED"
+   ],
+   "cost_usd": "0.0007708",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "301",
+    "lines": [
+     {
+      "description": "Flete Mexicali-Calexico",
+      "amount": "5260.98",
+      "account_id": "62"
+     }
+    ],
+    "reason": "Vendor matched by name only (tax ID FRV160606UV1 not on file, and the vendor record has no tax ID), so the match needs confirmation; no past bills exist to confirm the account, and the freight service fits Freight & Shipping (62)."
+   }
+  },
+  "latency_ms": 2768
+ },
+ {
+  "case_id": "no_tax_id-41",
+  "kind": "no_tax_id",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [
+   "VENDOR_TAX_ID_UNVERIFIED"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "302",
+   "vendor_name": "Pacific Customs Brokers",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Customs brokerage fee",
+     "amount": "220.01",
+     "account_id": "63",
+     "account_name": "Customs & Brokerage Fees"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "18.15",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "238.16",
+   "reason": "Vendor matched by exact name (tax ID search returned nothing, and the vendor record has no tax ID on file); no past bills exist to compare, and \"Customs & Brokerage Fees\" fits the customs brokerage line item. Tax of 18.15 is excluded per instructions.",
+   "issues": [
+    "VENDOR_TAX_ID_UNVERIFIED"
+   ],
+   "cost_usd": "0.0007536",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "302",
+    "lines": [
+     {
+      "description": "Customs brokerage fee",
+      "amount": "220.01",
+      "account_id": "63"
+     }
+    ],
+    "reason": "Vendor matched by exact name (tax ID search returned nothing, and the vendor record has no tax ID on file); no past bills exist to compare, and \"Customs & Brokerage Fees\" fits the customs brokerage line item. Tax of 18.15 is excluded per instructions."
+   }
+  },
+  "latency_ms": 2326
+ },
+ {
+  "case_id": "no_tax_id-42",
+  "kind": "no_tax_id",
+  "decision_ok": false,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [
+   "AGENT_ASKED_REVIEW",
+   "VENDOR_TAX_ID_UNVERIFIED"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "301",
+   "vendor_name": "Fletes Rapidos del Valle",
+   "txn_date": "2026-12-01",
+   "ref": "CCB573D9-5810-460E-A729-91B9E8C14743",
+   "currency": "MXN",
+   "lines": [
+    {
+     "description": "Flete Mexicali-Calexico",
+     "amount": "5227.64",
+     "account_id": "62",
+     "account_name": "Freight & Shipping"
+    },
+    {
+     "description": "IVA",
+     "amount": "836.42",
+     "account_id": "20",
+     "account_name": "IVA Acreditable"
+    }
+   ],
+   "total": "6064.06",
+   "reason": "Vendor matched by name only (the issuer RFC FRV160606UV1 is not on file and the vendor record has no tax ID), so the match needs confirmation; the freight line maps to Freight & Shipping, and there are no past bills to confirm the account.",
+   "issues": [
+    "AGENT_ASKED_REVIEW",
+    "VENDOR_TAX_ID_UNVERIFIED"
+   ],
+   "cost_usd": "0.0007703",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "needs_review",
+    "vendor_id": "301",
+    "lines": [
+     {
+      "description": "Flete Mexicali-Calexico",
+      "amount": "5227.64",
+      "account_id": "62"
+     }
+    ],
+    "reason": "Vendor matched by name only (the issuer RFC FRV160606UV1 is not on file and the vendor record has no tax ID), so the match needs confirmation; the freight line maps to Freight & Shipping, and there are no past bills to confirm the account."
+   }
+  },
+  "latency_ms": 2357
+ },
+ {
+  "case_id": "no_tax_id-43",
+  "kind": "no_tax_id",
+  "decision_ok": true,
+  "vendor_ok": true,
+  "accounts_ok": true,
+  "issues": [
+   "VENDOR_TAX_ID_UNVERIFIED"
+  ],
+  "proposal": {
+   "status": "needs_review",
+   "vendor_id": "302",
+   "vendor_name": "Pacific Customs Brokers",
+   "txn_date": "2026-12-01",
+   "ref": "",
+   "currency": "USD",
+   "lines": [
+    {
+     "description": "Customs brokerage fee",
+     "amount": "6943.73",
+     "account_id": "63",
+     "account_name": "Customs & Brokerage Fees"
+    },
+    {
+     "description": "Sales tax",
+     "amount": "572.86",
+     "account_id": "67",
+     "account_name": "Sales Tax Paid"
+    }
+   ],
+   "total": "7516.59",
+   "reason": "The vendor was matched by exact name (Pacific Customs Brokers, ID 302). The tax ID search returned nothing, and the vendor has no past bills. The line is a customs brokerage fee, so it goes to Customs & Brokerage Fees. Tax of 572.86 is excluded as instructed.",
+   "issues": [
+    "VENDOR_TAX_ID_UNVERIFIED"
+   ],
+   "cost_usd": "0.0007598",
+   "model": "claude-haiku-5-5",
+   "turns": 3,
+   "tool_calls": [
+    "search_vendors",
+    "search_vendors",
+    "recent_bills",
+    "list_expense_accounts",
+    "propose_bill"
+   ],
+   "answer": {
+    "decision": "propose",
+    "vendor_id": "302",
+    "lines": [
+     {
+      "description": "Customs brokerage fee",
+      "amount": "6943.73",
+      "account_id": "63"
+     }
+    ],
+    "reason": "The vendor was matched by exact name (Pacific Customs Brokers, ID 302). The tax ID search returned nothing, and the vendor has no past bills. The line is a customs brokerage fee, so it goes to Customs & Brokerage Fees. Tax of 572.86 is excluded as instructed."
+   }
+  },
+  "latency_ms": 2439
+ }
+]

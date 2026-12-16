@@ -32,7 +32,7 @@ flowchart LR
 | `src/invoiceflow/agent/` | Posting agent: tool loop, read-only QuickBooks tools, propose_bill | M5 |
 | `src/invoiceflow/approvals/` | Approval gate (task tokens, signed links) and executor | M6 |
 | `src/invoiceflow/audit/` | Hash-chained audit log + `verify-audit` | M6 |
-| `docs/` | README, ADRs, walkthroughs, demo video | M7 |
+| `docs/`, `README.md`, `CHANGELOG.md` | README, ADRs, walkthroughs, changelog | M7 |
 
 ## Milestones
 
@@ -42,9 +42,9 @@ flowchart LR
 | M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
 | M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Done 2026-12-07: Haiku 5.5 + Sonnet fallback (ADR-0008) |
 | M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | Done 2026-12-08: deployed, end-to-end run passed |
-| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | Done 2026-12-10: M4 deployed; M5 agent 40/40 on its eval (ADR-0011, ADR-0012) |
+| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | Done 2026-12-10: M4 deployed; M5 agent, 44-case eval on 2026-12-15: prompt v2 44/44, v1 41/44, 0 unsafe (ADR-0011, ADR-0012, evals/results/2026-12-15-agent.md) |
 | M6 Safe writes | 2026-12-14 (moved up from 2027-01-12) | Approval by email, idempotent executor, vendor map, audit chain (ADR-0013) | Done 2026-12-15: first live bill written (QuickBooks bill 145, 5,407.43 MXN); five live-run fixes in the walkthrough |
-| M7 Ship pack | 2026-12-17 (moved up from 2027-01-17) | **v1.0.0**: README, ADRs, video | |
+| M7 Ship pack | 2026-12-19 (moved up from 2027-01-17) | **v1.0.0**: README, CHANGELOG, walkthroughs, Terraform plan-noise fix | Release PR open; demo video not made |
 
 Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough/)
 

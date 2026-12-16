@@ -194,7 +194,7 @@ resource "aws_iam_role" "events" {
 data "aws_iam_policy_document" "events" {
   statement {
     actions   = ["states:StartExecution"]
-    resources = [aws_sfn_state_machine.pipeline.arn]
+    resources = [local.pipeline_arn]
   }
 }
 
