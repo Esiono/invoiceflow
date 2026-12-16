@@ -252,3 +252,62 @@ def test_writer_refuses_a_bad_request_id():
     auth = QboAuth(ssm=FakeSSM(), http=lambda *a: pytest.fail("must not call QuickBooks"))
     with pytest.raises(ValueError):
         create_bill(clean_proposal(), "x" * 51, auth, "123", http=auth.http)
+
+
+# ---- foreign currency (found in the first live write: Intuit fault 2410) ------------------
+
+
+def recording_http(rate="0.0572"):
+    calls = []
+
+    def http(method, url, headers, body):
+        calls.append((method, url, body))
+        if "oauth2" in url:
+            return {"access_token": "at", "refresh_token": "v", "expires_in": 3600}
+        if "/exchangerate?" in url:
+            return {"ExchangeRate": {"SourceCurrencyCode": "MXN", "Rate": rate}}
+        return {"Bill": {"Id": "201"}}
+
+    return http, calls
+
+
+def test_mxn_bill_carries_quickbooks_own_exchange_rate():
+    import json
+
+    http, calls = recording_http()
+    auth = QboAuth(ssm=FakeSSM(), http=http)
+    create_bill(clean_proposal(currency="MXN"), "b" * 32, auth, "123", http=http)
+    rate_call = next(c for c in calls if "/exchangerate?" in c[1])
+    assert "sourcecurrencycode=MXN" in rate_call[1] and "asofdate=2026-12-01" in rate_call[1]
+    body = json.loads(calls[-1][2])
+    assert body["CurrencyRef"] == {"value": "MXN"} and body["ExchangeRate"] == 0.0572
+
+
+def test_usd_bill_needs_no_rate():
+    http, calls = recording_http()
+    create_bill(clean_proposal(), "c" * 32, QboAuth(ssm=FakeSSM(), http=http), "123", http=http)
+    assert not any("/exchangerate?" in c[1] for c in calls)
+
+
+def test_missing_rate_stops_the_write_instead_of_guessing():
+    from invoiceflow.agent.qbo import QboError
+
+    http, calls = recording_http(rate="0")
+    with pytest.raises(QboError) as exc:
+        create_bill(
+            clean_proposal(currency="MXN"),
+            "d" * 32,
+            QboAuth(ssm=FakeSSM(), http=http),
+            "123",
+            http=http,
+        )
+    assert not exc.value.retryable
+    assert not any(c[0] == "POST" and "/bill?" in c[1] for c in calls)
+
+
+def test_qbo_error_classifies_retry_and_reads_the_fault_code():
+    from invoiceflow.agent.qbo import QboError
+
+    rejected = QboError('HTTP 400: {"Fault":{"Error":[{"code":"2410"}]}}', 400)
+    assert not rejected.retryable and rejected.fault_code == "2410"
+    assert QboError("HTTP 503", 503).retryable and QboError("HTTP 429", 429).retryable

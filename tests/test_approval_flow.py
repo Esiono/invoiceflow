@@ -287,3 +287,35 @@ def test_page_headers_keep_the_signed_link_private(env):
     headers = get(deps, approve)["headers"]
     assert headers["Referrer-Policy"] == "no-referrer"
     assert headers["Cache-Control"] == "no-store"
+
+
+def test_a_rejected_write_goes_to_review_without_retries(env):
+    from invoiceflow.agent.qbo import QboError
+
+    setup, _ = env
+    deps, _ = setup()
+    F.propose({"invoice_id": "inv1"}, deps)
+
+    def rejected(p, rid):
+        raise QboError('HTTP 400: {"Fault":{"Error":[{"code":"2410"}]}}', 400)
+
+    deps.write_bill = rejected
+    out = F.execute({"invoice_id": "inv1"}, deps)  # returns normally: nothing to retry
+    assert out["status"] == "needs_review" and out["fault_code"] == "2410"
+    events = [i["event"] for i in deps.audit._events("inv1")]
+    assert events[-1] == "write_rejected" and deps.audit.verify("inv1").ok
+
+
+def test_an_intuit_outage_is_retried(env):
+    from invoiceflow.agent.qbo import QboError
+
+    setup, _ = env
+    deps, _ = setup()
+    F.propose({"invoice_id": "inv1"}, deps)
+
+    def outage(p, rid):
+        raise QboError("HTTP 503: service unavailable", 503)
+
+    deps.write_bill = outage
+    with pytest.raises(F.ProcessingError, match="QboError"):  # Step Functions retries this
+        F.execute({"invoice_id": "inv1"}, deps)

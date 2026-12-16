@@ -28,7 +28,7 @@ from typing import Any
 
 from invoiceflow.agent.posting import PostingAgent
 from invoiceflow.agent.proposal import Proposal, ProposedLine, build_proposal
-from invoiceflow.agent.qbo import QboAuth, QuickBooksBooks
+from invoiceflow.agent.qbo import QboAuth, QboError, QuickBooksBooks
 from invoiceflow.agent.qbo_writer import create_bill
 from invoiceflow.agent.vendor_map import MappedBooks, VendorMap
 from invoiceflow.approvals.links import link, new_approval_id, verify
@@ -338,7 +338,20 @@ def execute(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
             _set(deps, iid, {"status": "needs_review", "updated_at": _now()})
             deps.audit.append(iid, "recheck_failed", {"issues": fresh.issues})
             return {"invoice_id": iid, "status": "needs_review", "issues": fresh.issues}
-        bill_id = deps.write_bill(fresh, iid)  # requestid = invoice ID: written once
+        try:
+            bill_id = deps.write_bill(fresh, iid)  # requestid = invoice ID: written once
+        except QboError as exc:
+            if exc.retryable:
+                raise  # Intuit's side: Step Functions retries, and requestid makes it safe
+            # The request itself was rejected: a retry can't help, so a person looks at it.
+            _set(deps, iid, {"status": "needs_review", "updated_at": _now()})
+            deps.audit.append(iid, "write_rejected", {"fault_code": exc.fault_code})
+            return {
+                "invoice_id": iid,
+                "status": "needs_review",
+                "issues": ["QUICKBOOKS_REJECTED"],
+                "fault_code": exc.fault_code,
+            }
         _set(deps, iid, {"status": "written", "bill_id": bill_id, "updated_at": _now()})
         deps.audit.append(iid, "written", {"bill_id": bill_id})
         return {"invoice_id": iid, "status": "written", "bill_id": bill_id}
