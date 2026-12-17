@@ -144,6 +144,8 @@ needs an eval run before and after.
   vendor tax IDs, so vendors without one are confirmed by a person once, then remembered.
 - **SES sandbox:** approval email goes only to verified addresses, so a real deployment needs SES
   production access.
+- **Re-upload after a stopped run:** re-uploading an invoice whose earlier run stopped before
+  Propose finished runs Propose again (one more Claude call, about $0.0009).
 - Scope is US and Mexico, one approver, and a single AWS account (dev).
 
 ## Repository map

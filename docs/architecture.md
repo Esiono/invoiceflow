@@ -56,4 +56,4 @@ Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough
 - Every LLM call reports cost from `usage`.
 - Secrets only in SSM Parameter Store (SecureString), read at runtime; each Lambda's role can read
   only the parameters it needs. Bedrock (IAM role, no key) remains a switch (ADR-0010).
-- Claim before work: a duplicate upload never pays for Claude twice.
+- Claim before work: a duplicate upload never pays for extraction twice.
