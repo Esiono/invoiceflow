@@ -27,6 +27,7 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   mentions US–Mexico invoices.
 - `evals/README.md` lists the other saved runs (the 40-case agent run and the 10-case Sonnet check).
 - `scripts/bootstrap_infra.sh` no longer commits or pushes the provider lock file (main is protected); it prints a note to commit it in a pull request, like `deploy_dev.sh`. `store_qbo_token.sh` header says the code saves the rotated refresh token back to SSM.
+- README and `docs/architecture.md`: the architecture diagram shows only the main path; where an invoice can stop (skipped, needs review, rejected, timed out) is a table, and the audit log is one sentence.
 - Comments and docs no longer describe finished or dropped work as future: prompt caching was not added in M5 (M2 walkthrough), ADR-0012 has the measured call count, Bedrock prices are unverified because Bedrock is not the default, and several module docstrings and comments are in the present tense. No behavior change.
 
 ## [1.0.0] - 2026-12-15
