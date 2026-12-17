@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Store the QuickBooks refresh token from Intuit's OAuth 2.0 Playground in SSM (SecureString).
 # The refresh token lets our code get a new 1-hour access token without a person logging in.
-# Intuit may return a new refresh token on each refresh; scripts/qbo_smoke.py saves it back.
+# Intuit may return a new refresh token on each refresh; the code (QboAuth, used by the Lambdas and
+# scripts/qbo_smoke.py) saves it back to SSM, so you store it by hand only to start or recover.
 # Usage: bash scripts/store_qbo_token.sh
 set -euo pipefail
 
