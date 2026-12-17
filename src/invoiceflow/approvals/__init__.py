@@ -1,1 +1,1 @@
-"""Approval gate and idempotent executor. Built in M6."""
+"""Signed approval links. Built in M6."""

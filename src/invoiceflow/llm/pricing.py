@@ -3,8 +3,8 @@
 Claude API list prices in USD per million tokens (MTok), checked 2026-11-19 against
 Anthropic's pricing docs and launch notes. Cache-write prices for Haiku and Opus 1h are
 derived from the standard multipliers (5m write = 1.25x input, 1h write = 2x input);
-confirm on the pricing page. Bedrock prices are not verified yet: Bedrock cost computed
-here is an estimate until reconciled with Cost Explorer (milestone M3).
+confirm on the pricing page. Bedrock prices are not verified: Bedrock is not the default
+(ADR-0010), so cost computed here for Bedrock is an estimate.
 """
 
 from __future__ import annotations

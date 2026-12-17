@@ -24,8 +24,8 @@ from invoiceflow.extraction.schema import Invoice
 from invoiceflow.llm.client import LLMError, Provider, complete
 from invoiceflow.validation.rules import has_critical, validate
 
-# Stable text: identical on every call, so it can be cached once it grows past the
-# model's minimum cacheable length (it is too short today; see walkthrough M2).
+# Stable text: identical on every call, so it could be cached if it reaches the model's minimum
+# cacheable length. It was judged too short in M2 and no cache_control is set (walkthrough M2).
 SYSTEM_PROMPT = """You extract data from exactly one invoice into the required JSON. Invoices \
 come from Mexico (CFDI) or the United States.
 

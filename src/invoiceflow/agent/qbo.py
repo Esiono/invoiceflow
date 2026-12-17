@@ -212,7 +212,7 @@ def _to_bill(r: dict[str, Any]) -> Bill:
         if detail:
             account_id = detail.get("AccountRef", {}).get("value", "")
             break
-    # The CFDI UUID doesn't fit DocNumber (21 characters max), so M6 writes it in PrivateNote.
+    # The CFDI UUID doesn't fit DocNumber (21 characters max), so the writer puts it in PrivateNote.
     found = _UUID.search(r.get("PrivateNote", ""))
     ref = found.group(0).upper() if found else r.get("DocNumber", "")
     return Bill(

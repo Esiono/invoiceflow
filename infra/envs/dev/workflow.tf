@@ -3,7 +3,7 @@
 resource "aws_sfn_state_machine" "pipeline" {
   name     = "${local.name}-pipeline"
   role_arn = aws_iam_role.workflow.arn
-  type     = "STANDARD" # needed later for the human-approval wait (up to a year)
+  type     = "STANDARD" # needed for the human-approval wait (7 days here; Standard allows up to a year)
 
   definition = jsonencode({
     Comment = "InvoiceFlow: extract, propose a bill, wait for a person, write it once"
