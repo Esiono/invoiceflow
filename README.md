@@ -32,22 +32,35 @@ answer fails the checks or can't be read. Nothing reaches QuickBooks without a h
 
 ## Architecture
 ```mermaid
-flowchart LR
-  U[Invoice upload<br/>CFDI XML / PDF / scan] --> S3[(S3 inbox)]
-  S3 --> EB[EventBridge] --> SF{{Step Functions}}
-  SF --> EX[Extract Lambda<br/>CFDI parser or Claude Haiku<br/>fallback Sonnet, business rules]
-  EX --> PR[Propose Lambda<br/>posting agent, read-only tools<br/>code checks every proposal]
-  PR --> RA[Request approval<br/>SES email, HMAC link<br/>task token stays in DynamoDB]
-  RA -. waits for a person .-> AW[Approval page<br/>Lambda function URL]
-  AW --> XE[Execute Lambda<br/>re-check books, write once<br/>requestid = invoice ID]
-  XE --> QB[(QuickBooks sandbox)]
-  EX --> DB[(DynamoDB<br/>invoices)]
-  PR --> AU[(Audit log<br/>hash chain)]
-  AW --> AU
-  XE --> AU
+flowchart TB
+  subgraph Intake
+    U["Invoice upload<br/>CFDI XML, PDF or scan"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
+  end
+  subgraph Agent
+    EX["Extract Lambda<br/>CFDI parser, or Claude Haiku with Sonnet fallback<br/>business rules; claim in DynamoDB"]
+    PR["Propose Lambda<br/>posting agent with read-only tools<br/>code checks every proposal"]
+  end
+  subgraph Approval and write
+    RA["Request approval Lambda<br/>SES email with HMAC-signed links<br/>task token stays in DynamoDB"]
+    AW["Approval page Lambda (function URL)<br/>GET shows the bill, POST decides once"]
+    XE["Execute Lambda<br/>re-checks the books, writes once<br/>requestid = invoice ID"]
+  end
+  SF --> EX
+  EX -->|extracted| PR
+  PR -->|awaiting approval| RA
+  RA -. "workflow waits, up to 7 days" .-> AW
+  AW -->|"approve: resumes the workflow"| XE
+  XE --> QB[("QuickBooks sandbox")]
+  EX -->|"duplicate upload or nothing to do"| DN["Done, skipped"]
+  EX -->|"flagged, failed checks or unreadable"| NR["Needs review: a person"]
+  PR -->|"unknown vendor, duplicate bill, or unsure"| NR
+  XE -->|"books changed or QuickBooks rejected"| NR
+  RA -. "no decision in 7 days" .-> TO["Failed: approval timed out"]
+  AW -->|reject| RJ["Rejected, nothing written"]
+  PR & RA & AW & XE --> AU[("Audit log, hash chain")]
 ```
-Anything that fails a check, is flagged for an injected instruction, or looks like a duplicate
-stops at `needs_review` and goes to a person.
+A duplicate upload is skipped. An invoice that fails a check, is flagged for an injected instruction,
+or that the agent can't match safely stops at `needs_review` and goes to a person.
 
 ## What code enforces, and what the model decides
 | Enforced in code (the model can't skip it) | Decided by the model (and measured by evals) |
