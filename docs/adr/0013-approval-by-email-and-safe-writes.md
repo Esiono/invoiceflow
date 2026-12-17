@@ -46,9 +46,9 @@ twice.
   from that vendor is verified even though QuickBooks masks tax IDs (ADR-0012 §6).
 
 ### 6. Hash-chained audit log
-- Each event (extracted, proposed, emailed, approved/rejected, written) is a DynamoDB item that
+- Each event (proposed, emailed, approved/rejected, written) is a DynamoDB item that
   stores the hash of the previous event for that invoice. Changing or deleting an old event
-  breaks the chain, and `verify-audit` reports where.
+  breaks the chain, and `AuditLog.verify` reports where.
 
 ### 7. Email through SES, to a verified address
 - SES starts in sandbox mode: it sends only to verified addresses, which is all a demo needs.

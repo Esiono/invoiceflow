@@ -4,6 +4,19 @@ All notable changes, by milestone. Format follows [Keep a Changelog](https://kee
 versions follow [Semantic Versioning](https://semver.org/). Why each change was made is in the
 [decision records](docs/adr/) and [walkthroughs](docs/walkthrough/).
 
+## [Unreleased]
+
+### Docs accuracy
+- README: "Why it exists" is now "The problem" (who has it, an example, how it works); the
+  architecture diagram is top-down and shows every exit path (skipped, needs review, rejected,
+  approval timeout); Known limitations lists re-upload after a stopped run.
+- `docs/architecture.md`: describes the design as built in v1.0.0, uses the README's diagram, lists
+  the real components and paths, and states the real secrets rule (SSM, per-Lambda read access) and
+  the write boundary (the agent's tools only read; only the executor writes).
+- `infra/envs/dev/README.md`, `evals/README.md`, `docs/adr/README.md`, `data/README.md` and the M0
+  walkthrough now match the code and the saved results; the agent eval is documented.
+- CI actions moved to versions that run on Node.js 24.
+
 ## [1.0.0] - 2026-12-15
 
 First complete release: an invoice goes in, an agent proposes a bill, a person approves it by
