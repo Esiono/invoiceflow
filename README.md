@@ -33,34 +33,24 @@ answer fails the checks or can't be read. Nothing reaches QuickBooks without a h
 ## Architecture
 ```mermaid
 flowchart TB
-  subgraph Intake
-    U["Invoice upload<br/>CFDI XML or PDF (text or scanned)"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
-  end
-  subgraph Agent
-    EX["Extract Lambda<br/>CFDI parser, or Claude Haiku with Sonnet fallback<br/>business rules; claim in DynamoDB"]
-    PR["Propose Lambda<br/>posting agent with read-only tools<br/>code checks every proposal"]
-  end
-  subgraph Approval and write
-    RA["Request approval Lambda<br/>SES email with HMAC-signed links<br/>task token stays in DynamoDB"]
-    AW["Approval page Lambda (function URL)<br/>GET shows the bill, POST decides once"]
-    XE["Execute Lambda<br/>re-checks the books, writes once<br/>requestid = invoice ID"]
-  end
-  SF --> EX
-  EX -->|extracted| PR
-  PR -->|awaiting approval| RA
-  RA -. "workflow waits, up to 7 days" .-> AW
-  AW -->|"approve: resumes the workflow"| XE
-  XE --> QB[("QuickBooks sandbox")]
-  EX -->|"duplicate upload or nothing to do"| DN["Done, skipped"]
-  EX -->|"flagged, failed checks or unreadable"| NR["Needs review: a person"]
-  PR -->|"unknown vendor, duplicate bill, or unsure"| NR
-  XE -->|"books changed or QuickBooks rejected"| NR
-  RA -. "no decision in 7 days" .-> TO["Failed: approval timed out"]
-  AW -->|reject| RJ["Rejected, nothing written"]
-  PR & RA & AW & XE --> AU[("Audit log, hash chain")]
+  U["Upload: CFDI XML or PDF"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
+  SF --> EX["Extract<br/>XML parser, or Claude for PDFs"]
+  EX --> PR["Propose<br/>agent with read-only tools<br/>code checks every proposal"]
+  PR --> RA["Request approval<br/>email with signed links"]
+  RA -. "waits for a person, up to 7 days" .-> AW["Approval page"]
+  AW -->|"approve: the workflow resumes"| XE["Execute<br/>re-checks the books, writes once"]
+  XE --> QB[("QuickBooks")]
 ```
-A duplicate upload is skipped. An invoice that fails a check, is flagged for an injected instruction,
-or that the agent can't match safely stops at `needs_review` and goes to a person.
+
+| Stops at | When |
+|---|---|
+| Done, skipped | Duplicate upload or nothing to do |
+| Needs review (a person) | Failed checks or unreadable, flagged for injected instructions, unknown vendor, duplicate bill or agent unsure, books changed or QuickBooks rejected |
+| Rejected | The approver clicks Reject; nothing is written |
+| Failed: timed out | No decision in 7 days |
+
+Propose, Request approval, the approval page and Execute each append to a hash-chained audit
+log in DynamoDB.
 
 ## What code enforces, and what the model decides
 | Enforced in code (the model can't skip it) | Decided by the model (and measured by evals) |
