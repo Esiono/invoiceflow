@@ -33,7 +33,7 @@ email, and it is written once to QuickBooks with a tamper-evident audit trail.
   41/44 for v1, 0 unsafe proposals, +$0.00009 per invoice. It became the default.
 - Added `scripts/run.sh` and `scripts/try_approval.py`.
 
-### Repo hygiene (PR #10, after M5)
+### Repo hygiene (after M5)
 - Added secret controls: gitleaks in pre-commit and CI, GitHub push protection, and Claude Code
   deny rules for `.env*`, Terraform state and private data.
 

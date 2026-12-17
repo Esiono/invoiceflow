@@ -44,7 +44,7 @@ flowchart LR
 | M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | Done 2026-12-08: deployed, end-to-end run passed |
 | M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | Done 2026-12-10: M4 deployed; M5 agent, 44-case eval on 2026-12-15: prompt v2 44/44, v1 41/44, 0 unsafe (ADR-0011, ADR-0012, evals/results/2026-12-15-agent.md) |
 | M6 Safe writes | 2026-12-14 (moved up from 2027-01-12) | Approval by email, idempotent executor, vendor map, audit chain (ADR-0013) | Done 2026-12-15: first live bill written (QuickBooks bill 145, 5,407.43 MXN); five live-run fixes in the walkthrough |
-| M7 Ship pack | 2026-12-19 (moved up from 2027-01-17) | **v1.0.0**: README, CHANGELOG, walkthroughs, Terraform plan-noise fix | Release pack merged (PR #11); tag v1.0.0 after the pre-release cleanup; demo video not made |
+| M7 Ship pack | 2026-12-19 (moved up from 2027-01-17) | **v1.0.0**: README, CHANGELOG, walkthroughs, Terraform plan-noise fix | Release pack merged; tag v1.0.0 after the pre-release cleanup; demo video not made |
 
 Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough/)
 
