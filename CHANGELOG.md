@@ -26,6 +26,7 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 - Package version is 1.0.0 (`pyproject.toml`, `uv.lock`, `__version__`) and the description
   mentions US–Mexico invoices.
 - `evals/README.md` lists the other saved runs (the 40-case agent run and the 10-case Sonnet check).
+- Comments and docs no longer describe finished or dropped work as future: prompt caching was not added in M5 (M2 walkthrough), ADR-0012 has the measured call count, Bedrock prices are unverified because Bedrock is not the default, and several module docstrings and comments are in the present tense. No behavior change.
 
 ## [1.0.0] - 2026-12-15
 

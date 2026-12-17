@@ -1,7 +1,7 @@
 """Business rules applied to every extracted invoice, whatever produced it.
 
 Critical issues mean the numbers are internally inconsistent, so the extraction is
-probably wrong: they trigger the fallback model (M2) and, later, human review (M6).
+probably wrong: they trigger the fallback model and human review.
 Non-critical issues are recorded but do not block.
 
 Tax IDs depend on the issuer's country, not the currency: a Mexican supplier can bill in

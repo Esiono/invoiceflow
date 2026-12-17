@@ -79,6 +79,8 @@ API returns vendor tax IDs masked (only the last characters visible); many vendo
 
 ## Consequences
 - One invoice costs about 4 model calls instead of 1; the agent eval will measure the cost.
+  *Measured (2026-12-15 eval, Haiku, prompt v2):* about 3 model calls per invoice (mean 3.0 turns),
+  $0.00085 per invoice. See [the results](../../evals/results/2026-12-15-agent.md).
 - Flagged invoices (`contains_instructions`) never reach the agent; they stop at review.
 - `complete()` now returns the reply's content blocks, so the loop can send the tool calls back.
 - Only tool *names* are stored with a proposal; tool inputs can contain invoice data.

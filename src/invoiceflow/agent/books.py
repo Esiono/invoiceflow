@@ -1,9 +1,9 @@
 """What the agent may read from the accounting system, and a fake one for tests and evals.
 
-`Books` is the interface. M5 ships `FakeBooks` (in memory, $0, deterministic); the QuickBooks
-sandbox client implements the same methods later. Every method only reads: there is no way
-to create or change anything through this interface. Writes come in M6, after human approval,
-through a separate executor.
+`Books` is the interface. `FakeBooks` (in memory, $0, deterministic) serves tests and evals;
+`QuickBooksBooks` in `qbo.py` implements the same methods against the QuickBooks sandbox. Every
+method only reads: there is no way to create or change anything through this interface. Writes
+happen only in `qbo_writer.py`, called by the executor after a person approves.
 """
 
 from __future__ import annotations

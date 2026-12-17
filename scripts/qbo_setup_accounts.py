@@ -3,7 +3,8 @@
 - "IVA Acreditable" (Other Current Asset): IVA paid to Mexican vendors, credited against IVA owed.
 - "Sales Tax Paid" (Expense): sales tax paid to US vendors.
 
-This is the only script that writes to QuickBooks before M6, and it only creates accounts.
+Besides `qbo_setup_mxn.py`, this is the only script that writes to QuickBooks, and it only
+creates accounts.
 Run by a person, against the sandbox. Safe to run twice: existing accounts are left alone.
 Usage: uv run python scripts/qbo_setup_accounts.py
 """
