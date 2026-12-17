@@ -26,7 +26,7 @@ twice.
 - Email security scanners and link previews open (GET) links automatically. If a GET approved,
   a scanner could approve a bill nobody read.
 - So GET shows the bill and an Approve / Reject button; the button sends a POST, which acts.
-- The approval ID is used once: a second click shows "already approved".
+- The approval ID is used once: a second click shows the page "Already decided" ("This bill was already approved.").
 
 ### 4. One writer, and it can't write twice
 - Only the executor Lambda has the QuickBooks write path; the agent's interface still can't write.

@@ -21,8 +21,9 @@ receive CFDIs from Mexican carriers, customs brokers and suppliers.
 **Example** (illustrative): an importer receives 40 invoices a week, half of them Mexican CFDIs.
 - **Without InvoiceFlow:** someone types each one into QuickBooks, converts pesos by hand and
   checks for duplicates.
-- **With InvoiceFlow:** the invoice is uploaded; the approver gets an email ("Bill to approve:
-  Transportes del Norte · 5,407.43 MXN · Freight & Shipping") and clicks Approve. The bill is
+- **With InvoiceFlow:** the invoice is uploaded; the approver gets an email (subject: "Approve bill:
+  Transportes del Norte 5,407.43 MXN") listing each line with its account, clicks "Review and
+  approve" and presses Approve on the page that opens. The bill is
   written to QuickBooks once, with QuickBooks' exchange rate; a duplicate goes to review
   instead of being paid twice.
 
@@ -59,7 +60,7 @@ log in DynamoDB.
 | Seller tax ID format by country (RFC, EIN) | Which vendor in the books an invoice belongs to |
 | Vendor exists, and its tax ID matches the issuer | Which expense account fits each line |
 | Only expense accounts; the tax line is added by code | Noticing text addressed to an AI (tripwire flag) |
-| Duplicate bill check (same UUID, or same date and total) | Whether it is unsure ("needs review") |
+| Duplicate bill check (same UUID, or same date and total) | Whether it is unsure (`needs_review`) |
 | Tools can only read; a person must approve | |
 | One write per invoice, a fresh check of the books first | |
 | Every step appended to a hash-chained audit log | |
