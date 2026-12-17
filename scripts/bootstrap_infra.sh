@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Create the budget alerts and the Terraform state bucket (infra/bootstrap),
-# then commit the provider lock file so CI and your PC use the same AWS provider version.
+# and tell you if the provider lock file changed. It never commits or pushes: main is protected,
+# so a changed lock file goes in through a pull request.
 # Usage: bash scripts/bootstrap_infra.sh
 set -euo pipefail
 
@@ -23,10 +24,7 @@ terraform init -input=false
 terraform apply
 
 cd "$REPO_ROOT"
-git add infra/bootstrap/.terraform.lock.hcl
-if git diff --cached --quiet; then
-  echo "Lock file already committed."
-else
-  git commit -m "chore(infra): pin AWS provider with lock file"
-  git push
+# main is protected (changes only through pull requests), so never push from here.
+if [ -n "$(git status --porcelain -- infra/bootstrap/.terraform.lock.hcl)" ]; then
+  echo "Provider versions changed (infra/bootstrap/.terraform.lock.hcl): commit it in a pull request."
 fi
