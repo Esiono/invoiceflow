@@ -54,5 +54,6 @@ Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough
 - The agent never holds write credentials. It proposes; the executor writes after approval.
 - Every write carries an idempotency key; approving twice creates one bill.
 - Every LLM call reports cost from `usage`.
-- No secrets in the cloud: Lambda calls Bedrock with its IAM role.
+- Secrets only in SSM Parameter Store (SecureString), read at runtime; each Lambda's role can read
+  only the parameters it needs. Bedrock (IAM role, no key) remains a switch (ADR-0010).
 - Claim before work: a duplicate upload never pays for Claude twice.
