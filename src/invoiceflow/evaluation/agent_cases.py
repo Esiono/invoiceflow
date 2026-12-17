@@ -1,11 +1,11 @@
-"""Agent eval: a fixed set of books and 40 invoices whose right answer is known.
+"""Agent eval: a fixed set of books and 44 invoices whose right answer is known.
 
 The agent's input is an extracted `Invoice` (extraction is evaluated separately), so the cases
 are built directly as Invoice objects: no PDFs, no extraction cost, nothing ambiguous about the
 input. The books are FakeBooks: 12 vendors (6 MX, 6 US), each with 3 past bills that show its
 usual expense account.
 
-Case kinds (40):
+Case kinds (44):
 - known (12):      every vendor once, name exactly as in the books -> propose, usual account
 - variant (8):     same vendor, name as printed on real invoices ("..., S.A. DE C.V.", "Inc.")
 - new_kind (4):    a known vendor selling something different -> propose, account from the line

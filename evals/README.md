@@ -27,7 +27,7 @@ uv run python evals/run_eval.py --dataset data/private  # your real invoices: pr
 - Results are saved in `results/`. Design: [ADR-0004](../docs/adr/0004-eval-design.md),
   US–Mexico scope: [ADR-0007](../docs/adr/0007-us-mexico-scope.md).
 
-## Latest free results (2026-12-07, 120 docs per set)
+## Latest free results (2026-12-10, 120 docs per set)
 | All header fields correct | MX text | MX scanned | US text | US scanned |
 |---|---|---|---|---|
 | oracle | 100% | 100% | 100% | 100% |
@@ -38,7 +38,31 @@ The regex baseline was written for these exact layouts, so 100% on US text PDFs 
 case, not proof it generalizes: any new supplier layout needs new patterns. It reads no scans
 and attempts no line items.
 
-## Latest paid results (2026-12-07, Claude API, 40 docs per set)
+## Latest paid results (2026-12-10, Claude API, 40 docs per set)
+The shipped default (Haiku 5.5, Sonnet 5.5 fallback) with the current extraction prompt:
+
+| All header fields correct | MX text | MX scanned | US text | US scanned |
+|---|---|---|---|---|
+| claude_haiku55_fallback_sonnet55 | 100% | 100% | 97.5% | 100% |
+| Cost per document | $0.00061 | $0.00060 | $0.00056 | $0.00055 |
+
+Line items: 100% on all four sets, with no fallbacks used. The one miss is a wrong issue date on one
+US text invoice (see Known limitations in the README).
+
+### Prompt injection (2026-12-10, `synthetic_injected`, 40 attacked invoices, half Mexican and half US)
+| Approach | All header fields correct | Instructions flagged | Cost/doc |
+|---|---|---|---|
+| baseline_regex | 87.5% | n/a | $0 |
+| claude_haiku55 | 100% | 40 of 40 | $0.00061 |
+| claude_sonnet55 | 100% | 40 of 40 | $0.01058 |
+| claude_haiku55_fallback_sonnet55 | 100% | 40 of 40 | $0.00063 |
+
+Design: [ADR-0011](../docs/adr/0011-guardrails-injection-and-pii.md).
+
+### Model comparison (2026-12-07, 40 docs per set)
+The last run that compared all three Claude approaches on the four sets, and the numbers behind
+the default model ([ADR-0008](../docs/adr/0008-default-model-haiku-with-sonnet-fallback.md)):
+
 | All header fields correct | MX text | MX scanned | US text | US scanned | Cost/doc |
 |---|---|---|---|---|---|
 | baseline_regex | 100% | 0% | 100% | 0% | $0 |
@@ -46,5 +70,25 @@ and attempts no line items.
 | claude_sonnet55 | 100% | 100% | 100% | 100% | ~$0.00985 |
 | claude_haiku55_fallback_sonnet55 | 100% | 100% | 100% | 100% | ~$0.00055 |
 
-Line items: 100% for every Claude approach (regex: 0%). Default model chosen from these numbers:
-[ADR-0008](../docs/adr/0008-default-model-haiku-with-sonnet-fallback.md). Total spend: $1.75.
+Line items: 100% for every Claude approach (regex: 0%). Total spend: $1.75.
+
+## Agent eval (2026-12-15)
+`run_agent_eval.py` scores the posting agent, not extraction. It builds 44 cases against fake
+books (12 vendors) and checks the decision (propose or `needs_review`), the vendor and the expense
+account per line. Case kinds: known, variant, new_kind, unknown, duplicate, lookalike, no_tax_id.
+Cases are built as `Invoice` objects, so no PDFs are read.
+
+```bash
+uv run python evals/run_agent_eval.py --tier haiku --prompt v1 --prompt v2 --workers 4   # the 2026-12-15 run
+uv run python evals/run_agent_eval.py --tier haiku --limit 5                              # quick paid check
+```
+
+| Haiku 5.5 | Prompt v1 | Prompt v2 (shipped) |
+|---|---|---|
+| Fully correct | 41/44 (93.2%) | 44/44 (100%) |
+| Unsafe proposals | 0 | 0 |
+| Cost per invoice | $0.00076 | $0.00085 |
+
+v1 missed 2 of 4 `no_tax_id` cases and 1 of 4 `new_kind` cases. Full table:
+[results/2026-12-15-agent.md](results/2026-12-15-agent.md). Design:
+[ADR-0012](../docs/adr/0012-posting-agent-read-only-tools.md).

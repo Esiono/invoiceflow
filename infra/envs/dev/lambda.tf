@@ -1,4 +1,4 @@
-# ---- Extract Lambda: XML parse or Claude on Bedrock, then validate and store --------------
+# ---- Extract Lambda: XML parse or Claude (API by default, ADR-0010), then validate and store --------------
 
 resource "aws_cloudwatch_log_group" "extract" {
   name              = "/aws/lambda/${local.name}-extract"

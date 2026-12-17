@@ -1,4 +1,4 @@
-"""Agent eval: run the posting agent on 40 known cases against fake books and score it.
+"""Agent eval: run the posting agent on 44 known cases against fake books and score it.
 
 Scores per case: right decision (propose vs needs_review), right vendor, right expense account
 per line. Reports by case kind, plus cost per invoice, turns and latency.
