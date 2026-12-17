@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 ## [Unreleased]
 
 ### Docs accuracy
+- Quoted text in the README, M2, M4 and ADR-0011 now matches the code (approval email, attack texts, prompt rule).
 - README: "Why it exists" is now "The problem" (who has it, an example, how it works); the
   architecture diagram is top-down and shows every exit path (skipped, needs review, rejected,
   approval timeout); Known limitations lists re-upload after a stopped run.
