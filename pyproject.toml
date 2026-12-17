@@ -1,7 +1,7 @@
 [project]
 name = "invoiceflow"
-version = "0.0.1"
-description = "Accounts-payable automation with evaluated extraction and approval-gated agent writes."
+version = "1.0.0"
+description = "Accounts-payable automation for US–Mexico cross-border invoices, with evaluated extraction and approval-gated agent writes."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"

@@ -15,8 +15,9 @@ PDF or image only.
 
 ## Decision
 Option 2. When the XML exists, a parser is exact, free and instant, and it is the legal
-source of truth, so an LLM adds cost and a chance of error. The LLM path is for PDFs and
-images without XML: foreign invoices, receipts, scans and photos.
+source of truth, so an LLM adds cost and a chance of error. The LLM path is for PDFs
+without XML, text or scanned: foreign invoices, receipts and scanned documents. (Photos and other
+image files are not accepted: the extract handler takes only `.pdf` and `.xml`.)
 
 The parser uses `defusedxml` because invoices come from outside: it rejects entity
 expansion ("billion laughs") and external entities, which the standard library parser

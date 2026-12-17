@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Project
-InvoiceFlow: invoices in (PDF, photo, CFDI XML) -> evaluated extraction -> agent proposes a bill ->
+InvoiceFlow: invoices in (PDF, CFDI XML) -> evaluated extraction -> agent proposes a bill ->
 human approves -> idempotent write to QuickBooks sandbox -> hash-chained audit. AWS serverless, Terraform.
 Plan and milestones: docs/architecture.md. Decisions: docs/adr/.
 

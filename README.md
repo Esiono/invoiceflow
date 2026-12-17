@@ -1,7 +1,7 @@
 # InvoiceFlow
 
 **Accounts-payable automation for US–Mexico cross-border invoices.** Upload a Mexican CFDI (XML),
-or a US or Mexican invoice as a PDF or a scan. InvoiceFlow extracts and checks it, an agent
+or a US or Mexican invoice as a PDF (text or scanned). InvoiceFlow extracts and checks it, an agent
 proposes the QuickBooks bill, a person approves it by email, and the bill is written once, with a
 tamper-evident audit trail. It runs on AWS (Step Functions, Lambda, DynamoDB, Terraform) with
 Claude, and every model choice is backed by an eval.
@@ -26,7 +26,7 @@ receive CFDIs from Mexican carriers, customs brokers and suppliers.
   written to QuickBooks once, with QuickBooks' exchange rate; a duplicate goes to review
   instead of being paid twice.
 
-**How:** a CFDI's XML is parsed exactly, for $0. PDFs and scans are read by a small model with a
+**How:** a CFDI's XML is parsed exactly, for $0. PDFs, text or scanned, are read by a small model with a
 strict schema and checked by business rules; a larger model gets a second try when the first
 answer fails the checks or can't be read. Nothing reaches QuickBooks without a human click.
 
@@ -34,7 +34,7 @@ answer fails the checks or can't be read. Nothing reaches QuickBooks without a h
 ```mermaid
 flowchart TB
   subgraph Intake
-    U["Invoice upload<br/>CFDI XML, PDF or scan"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
+    U["Invoice upload<br/>CFDI XML or PDF (text or scanned)"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
   end
   subgraph Agent
     EX["Extract Lambda<br/>CFDI parser, or Claude Haiku with Sonnet fallback<br/>business rules; claim in DynamoDB"]
@@ -65,7 +65,7 @@ or that the agent can't match safely stops at `needs_review` and goes to a perso
 ## What code enforces, and what the model decides
 | Enforced in code (the model can't skip it) | Decided by the model (and measured by evals) |
 |---|---|
-| Invoice schema; totals and line items add up | Reading PDFs and scans into the schema |
+| Invoice schema; totals and line items add up | Reading PDFs (text or scanned) into the schema |
 | Seller tax ID format by country (RFC, EIN) | Which vendor in the books an invoice belongs to |
 | Vendor exists, and its tax ID matches the issuer | Which expense account fits each line |
 | Only expense accounts; the tax line is added by code | Noticing text addressed to an AI (tripwire flag) |
@@ -126,7 +126,7 @@ API returns, on every call, in one place (`src/invoiceflow/llm/pricing.py`).
 uv sync && uv run pytest -q                       # 174 tests, no cloud account needed
 uv run python evals/run_eval.py --generate 120    # free: oracle vs regex on the synthetic sets
 uv run python evals/run_eval.py --dataset evals/data/synthetic_us \
-  --approach claude_haiku55 --approach claude_haiku55_fallback_sonnet55   # paid, ~$0.05
+  --approach claude_haiku55 --approach claude_haiku55_fallback_sonnet55 --limit 40   # paid, ~$0.05
 uv run python evals/run_agent_eval.py --tier haiku --prompt v1 --prompt v2   # paid, ~$0.07
 bash scripts/aws_login.sh && bash scripts/deploy_dev.sh                      # deploy, then plan and apply
 uv run python scripts/try_approval.py             # upload a CFDI, approve by email, --status

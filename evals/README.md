@@ -92,3 +92,8 @@ uv run python evals/run_agent_eval.py --tier haiku --limit 5                    
 v1 missed 2 of 4 `no_tax_id` cases and 1 of 4 `new_kind` cases. Full table:
 [results/2026-12-15-agent.md](results/2026-12-15-agent.md). Design:
 [ADR-0012](../docs/adr/0012-posting-agent-read-only-tools.md).
+
+## Other saved runs
+- `results/2026-12-10-agent.md`: the 40-case agent run from before the `no_tax_id` cases existed
+  (Haiku 39/40). It was a prompt experiment that was not shipped; the 2026-12-15 run above replaces it.
+- `results/2026-12-10-agent-sonnet.json`: a 10-case Sonnet check (9/10).
