@@ -8,12 +8,27 @@ Claude, and every model choice is backed by an eval.
 
 ![release](https://img.shields.io/badge/release-v1.0.0-blue) ![tests](https://img.shields.io/badge/tests-174%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.12-blue) ![terraform](https://img.shields.io/badge/IaC-Terraform-purple)
 
-## Why it exists
-Companies that trade across the border get invoices from two countries, with two tax-ID formats
-and two date orders (05/03/2026 is 5 March in Mexico and May 3 in the US). Staff retype them, and
-mistakes reach the books. Here, a CFDI's XML is parsed exactly, for $0. PDFs and scans are read
-by a cheap model with a strict schema and checked by business rules, and a larger model gets a
-second try when the smaller model's answer fails the checks or can't be read. Nothing reaches QuickBooks without a human click.
+## The problem
+Every supplier invoice needs the same manual steps before it reaches the books: read it
+(supplier, tax ID, date, amounts, tax), find the supplier in the accounting system, pick the
+expense account, check it isn't already recorded, and type it in, converting pesos if needed.
+Cross-border invoices add their own errors: two tax-ID formats (RFC, EIN) and two date orders
+(05/03/2026 is 5 March in Mexico and May 3 in the US).
+
+**Who has it:** US companies that buy from Mexico (importers, distributors, manufacturers) and
+receive CFDIs from Mexican carriers, customs brokers and suppliers.
+
+**Example** (illustrative): an importer receives 40 invoices a week, half of them Mexican CFDIs.
+- **Without InvoiceFlow:** someone types each one into QuickBooks, converts pesos by hand and
+  checks for duplicates.
+- **With InvoiceFlow:** the invoice is uploaded; the approver gets an email ("Bill to approve:
+  Transportes del Norte · 5,407.43 MXN · Freight & Shipping") and clicks Approve. The bill is
+  written to QuickBooks once, with QuickBooks' exchange rate; a duplicate goes to review
+  instead of being paid twice.
+
+**How:** a CFDI's XML is parsed exactly, for $0. PDFs and scans are read by a small model with a
+strict schema and checked by business rules; a larger model gets a second try when the first
+answer fails the checks or can't be read. Nothing reaches QuickBooks without a human click.
 
 ## Architecture
 ```mermaid
