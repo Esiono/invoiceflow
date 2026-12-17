@@ -2,6 +2,10 @@
 
 Status: accepted (2026-11-19)
 
+> Amended: the QuickBooks credentials (client ID, client secret, refresh token) are also SSM
+> SecureStrings (`scripts/store_qbo_keys.sh`), not Secrets Manager. The refresh token rotates, and
+> the code writes the new value back to SSM (`QboAuth` in `src/invoiceflow/agent/qbo.py`).
+
 ## Options
 1. SSM Parameter Store SecureString, standard tier (free, KMS-encrypted with aws/ssm).
 2. Secrets Manager (USD 0.40 per secret per month, managed rotation).

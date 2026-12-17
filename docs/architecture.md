@@ -8,7 +8,7 @@ The diagram is the same as the one in the [README](../README.md#architecture); k
 ```mermaid
 flowchart TB
   subgraph Intake
-    U["Invoice upload<br/>CFDI XML, PDF or scan"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
+    U["Invoice upload<br/>CFDI XML or PDF (text or scanned)"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
   end
   subgraph Agent
     EX["Extract Lambda<br/>CFDI parser, or Claude Haiku with Sonnet fallback<br/>business rules; claim in DynamoDB"]

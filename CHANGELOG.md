@@ -16,6 +16,16 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 - `infra/envs/dev/README.md`, `evals/README.md`, `docs/adr/README.md`, `data/README.md` and the M0
   walkthrough now match the code and the saved results; the agent eval is documented.
 - CI actions moved to versions that run on Node.js 24.
+- Accepted inputs: docs say PDF (text or scanned) and CFDI XML only, as the extract handler does
+  (`.pdf` and `.xml`); photos and other image files are not accepted. Fixed in the README (pitch,
+  diagram, How, table), `docs/architecture.md`, ADR-0003 and `CLAUDE.md`.
+- README "Run it": the paid `run_eval.py` command has `--limit 40`, matching the saved
+  40-invoice results and the ~$0.05 cost (2 approaches x 40 invoices x about $0.00056).
+- ADR-0002 notes that the QuickBooks credentials are also SSM SecureStrings and that the
+  rotated refresh token is rewritten in SSM by the code.
+- Package version is 1.0.0 (`pyproject.toml`, `uv.lock`, `__version__`) and the description
+  mentions US–Mexico invoices.
+- `evals/README.md` lists the other saved runs (the 40-case agent run and the 10-case Sonnet check).
 
 ## [1.0.0] - 2026-12-15
 
