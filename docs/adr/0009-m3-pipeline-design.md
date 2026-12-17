@@ -70,5 +70,8 @@ fallback models.
   infrastructure, mostly Step Functions state transitions (about 5 per run at $0.025 per
   1,000). Lambda (512 MB × ~3 s on arm64) and DynamoDB add about $0.00003. The AWS free tier
   covers the first 4,000 transitions a month.
+- *Note 2026-12-17.* This estimate is from list prices for the M3 pipeline, not a measurement. The
+  M6 workflow has more states, plus one SES email per approval and one SNS publish per review, so
+  the real figure is higher. It has not been re-estimated.
 - No CI/CD deploy yet: deploys run from the laptop with `aws login`. GitHub OIDC deploys are a
   later step.

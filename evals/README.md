@@ -67,7 +67,7 @@ the default model ([ADR-0008](../docs/adr/0008-default-model-haiku-with-sonnet-f
 |---|---|---|---|---|---|
 | baseline_regex | 100% | 0% | 100% | 0% | $0 |
 | claude_haiku55 | 100% | 100% | 100% | 97.5% | ~$0.00056 |
-| claude_sonnet55 | 100% | 100% | 100% | 100% | ~$0.00985 |
+| claude_sonnet55 | 100% | 100% | 100% | 100% | ~$0.00984 |
 | claude_haiku55_fallback_sonnet55 | 100% | 100% | 100% | 100% | ~$0.00055 |
 
 Line items: 100% for every Claude approach (regex: 0%). Total spend: $1.75.

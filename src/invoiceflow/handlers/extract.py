@@ -9,8 +9,8 @@ Statuses:
                 an invoice, or the XML is invalid
 - skipped       nothing to do: not a PDF/XML, or a PDF whose CFDI XML is also in the inbox
 - processing    claimed by a running Lambda
-- failed        infrastructure error after Step Functions retries (set by the workflow);
-                the same file can be processed again
+- failed        infrastructure error: this handler releases its claim as failed before it
+                raises, so the same file can be processed again
 
 Idempotency: an invoice is identified by its S3 key + ETag (the content hash S3 reports).
 The Lambda first *claims* it with a conditional write, and only then reads and extracts it.

@@ -7,24 +7,39 @@ The diagram and table are the same as the ones in the [README](../README.md#arch
 
 ```mermaid
 flowchart TB
-  U["Upload: CFDI XML or PDF"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
-  SF --> EX["Extract<br/>XML parser, or Claude for PDFs"]
-  EX --> PR["Propose<br/>agent with read-only tools<br/>code checks every proposal"]
-  PR --> RA["Request approval<br/>email with signed links"]
-  RA -. "waits for a person, up to 7 days" .-> AW["Approval page"]
-  AW -->|"approve: the workflow resumes"| XE["Execute<br/>re-checks the books, writes once"]
-  XE --> QB[("QuickBooks")]
+  U(["Supplier invoice: CFDI XML or PDF"]) --> S3[("S3 inbox")]
+  S3 -->|"Object Created event"| EB["EventBridge<br/>starts one Step Functions run"]
+  EB --> EX["1 · Extract<br/>CFDI XML: exact parse, no model<br/>PDF: Claude Haiku, Sonnet if checks fail"]
+  EX --> PR["2 · Propose<br/>agent with read-only QuickBooks tools<br/>code checks every proposal"]
+  PR --> RA["3 · Request approval<br/>emails signed links; the run waits up to 7 days"]
+  RA -->|"email"| P(["Approver"])
+  P -->|"presses Approve"| AW["Approval page<br/>HMAC check, decides once"]
+  AW -->|"the run resumes"| XE["4 · Execute<br/>re-checks live books, writes once"]
+  XE -->|"requestid = invoice ID"| QB[("QuickBooks")]
+
+  classDef step fill:#e8f0fe,stroke:#1a56db,color:#111;
+  classDef human fill:#fff4e5,stroke:#b45309,color:#111;
+  classDef store fill:#f3f4f6,stroke:#6b7280,color:#111;
+  class EX,PR,RA,XE step;
+  class P,AW human;
+  class U,S3,QB store;
 ```
+
+Blue: the steps the Step Functions run executes. Orange: the person.
 
 | Stops at | When |
 |---|---|
 | Done, skipped | Duplicate upload or nothing to do |
 | Needs review (a person) | Failed checks or unreadable, flagged for injected instructions, unknown vendor, duplicate bill or agent unsure, books changed or QuickBooks rejected |
 | Rejected | The approver clicks Reject; nothing is written |
-| Failed: timed out | No decision in 7 days |
+| Failed at Extract (`ExtractFailed`) | An error in the Extract step after its retries |
+| Failed at Request approval (`ApprovalFailed`) | An error while emailing the approver or waiting |
+| Failed: timed out (`ApprovalTimedOut`) | No decision in 7 days |
+| Stopped at Propose or Execute | An error after the retries; the run stays at that step so it can be redriven |
 
-Propose, Request approval, the approval page and Execute each append to a hash-chained audit
-log in DynamoDB.
+Needs review, failures and timeouts email the alerts topic (the approver's address).
+
+Every step from Propose on appends to a hash-chained audit log in DynamoDB.
 
 ## Components
 
@@ -45,15 +60,15 @@ log in DynamoDB.
 
 ## Milestones
 
-| Milestone | Target date | Output | Status |
-|---|---|---|---|
-| M0 Foundations | 2026-12-07 | Accounts, budget alarms, CI, metered smoke call | Done (Bedrock working via bedrock-runtime, ADR-0006) |
-| M1 Eval set + baseline | 2026-12-13 | XML ground truth, synthetic + scanned sets, regex baseline | Done |
-| M2 Claude extraction | 2026-12-20 | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Done 2026-12-07: Haiku 5.5 + Sonnet fallback (ADR-0008) |
-| M3 AWS pipeline | 2026-12-27 | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | Done 2026-12-08: deployed, end-to-end run passed |
-| M4+M5 Guardrails + posting agent | 2027-01-05 | PII redaction, injection defenses; agent proposes bills with read-only tools | Done 2026-12-10: M4 deployed; M5 agent, 44-case eval on 2026-12-15: prompt v2 44/44, v1 41/44, 0 unsafe (ADR-0011, ADR-0012, evals/results/2026-12-15-agent.md) |
-| M6 Safe writes | 2026-12-14 (moved up from 2027-01-12) | Approval by email, idempotent executor, vendor map, audit chain (ADR-0013) | Done 2026-12-15: first live bill written (QuickBooks bill 145, 5,407.43 MXN); five live-run fixes in the walkthrough |
-| M7 Ship pack | 2026-12-19 (moved up from 2027-01-17) | **v1.0.0**: README, CHANGELOG, walkthroughs, Terraform plan-noise fix | Done: v1.0.0 released; demo video not made |
+| Milestone | Output | Status |
+|---|---|---|
+| M0 Foundations | Accounts, budget alarms, CI, metered smoke call | Done (Bedrock working via bedrock-runtime, ADR-0006) |
+| M1 Eval set + baseline | XML ground truth, synthetic + scanned sets, regex baseline | Done |
+| M2 Claude extraction | Structured outputs, validation, fallback, US + Mexico invoices; model comparison on quality and cost | Done 2026-12-07: Haiku 5.5 + Sonnet fallback (ADR-0008) |
+| M3 AWS pipeline | Deployed event-driven pipeline -> **v0.1.0 minimum shippable version** | Done 2026-12-08: deployed, end-to-end run passed |
+| M4+M5 Guardrails + posting agent | PII redaction, injection defenses; agent proposes bills with read-only tools | Done 2026-12-10: M4 deployed; M5 agent, 44-case eval on 2026-12-15: prompt v2 44/44, v1 41/44, 0 unsafe (ADR-0011, ADR-0012, evals/results/2026-12-15-agent.md) |
+| M6 Safe writes | Approval by email, idempotent executor, vendor map, audit chain (ADR-0013) | Done 2026-12-15: first live bill written (QuickBooks bill 145, 5,407.43 MXN); five live-run fixes in the walkthrough |
+| M7 Ship pack | **v1.0.0**: README, CHANGELOG, walkthroughs, Terraform plan-noise fix | Done: v1.0.0 released; demo video not made |
 
 Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough/)
 

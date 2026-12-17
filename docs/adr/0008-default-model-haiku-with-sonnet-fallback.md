@@ -11,7 +11,7 @@ the Claude API, with 11 header fields plus line items.
 |---|---|---|---|---|---|---|
 | Regex baseline | 100% | 0% | 100% | 0% | 80/160 | $0 |
 | Haiku 5.5 | 100% | 100% | 100% | 97.5% | 159/160 | ~$0.00056 |
-| Sonnet 5.5 | 100% | 100% | 100% | 100% | 160/160 | ~$0.00985 |
+| Sonnet 5.5 | 100% | 100% | 100% | 100% | 160/160 | ~$0.00984 |
 | Haiku 5.5 → Sonnet 5.5 fallback | 100% | 100% | 100% | 100% | 160/160 | ~$0.00055 |
 
 - Line items: 100% for every Claude approach, except Haiku alone on its 1 failed invoice. Regex
