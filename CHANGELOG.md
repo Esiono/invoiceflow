@@ -9,8 +9,8 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 ### Fixed
 - Execute: a retry after QuickBooks created the bill but before the result was saved now ends
   `written` with the same bill ID, not `needs_review` with `recheck_failed`. The invoice is set to
-  `writing` before the write; a retry in that state skips the re-check and repeats the write with
-  the same `requestid` (ADR-0013, M6 walkthrough). Test: `test_execute_retry_after_write_before_status_saved`.
+  `writing` before the write, with the checked proposal saved; a retry in that state skips the
+  re-check and repeats the write with that proposal and the same `requestid` (ADR-0013, M6 walkthrough). Test: `test_execute_retry_after_write_before_status_saved`.
 
 ### Added
 - Alerts (`infra/envs/dev/alerts.tf`): an SNS topic with an email subscription to the approver

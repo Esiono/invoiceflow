@@ -328,8 +328,10 @@ def test_execute_retry_after_write_before_status_saved(env):
     deps, fake = setup()
     F.propose({"invoice_id": "inv1"}, deps)
     calls = []
+    sent = []
 
     def write(p, rid):
+        sent.append(p)
         assert p.status == "proposed" and not p.issues  # what the real writer requires
         calls.append(rid)
         if len(calls) == 1:
@@ -345,5 +347,12 @@ def test_execute_retry_after_write_before_status_saved(env):
     out = F.execute({"invoice_id": "inv1"}, deps)
     assert out == {"invoice_id": "inv1", "status": "written", "bill_id": "145"}
     assert calls == ["inv1", "inv1"]
+    first, second = sent  # the retry writes the same checked proposal
+    assert (second.vendor_id, second.lines, second.total) == (
+        first.vendor_id,
+        first.lines,
+        first.total,
+    )
+    assert second == first
     assert [i["event"] for i in deps.audit._events("inv1")][-1] == "written"
     assert deps.audit.verify("inv1").ok
