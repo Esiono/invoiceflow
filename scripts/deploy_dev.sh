@@ -25,7 +25,7 @@ if [ "${1:-}" = "destroy" ]; then
 fi
 
 bash "$REPO_ROOT/scripts/build_lambda.sh"
-# Shows the plan first. The first deploy creates 18 resources. Type yes to apply.
+# Shows the plan first. Type yes to apply.
 terraform apply  # prints the outputs (bucket, table, state machine, function) at the end
 
 cd "$REPO_ROOT"

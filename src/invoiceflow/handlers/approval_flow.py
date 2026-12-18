@@ -6,7 +6,9 @@ The workflow (Step Functions) runs them in order:
                       and the workflow waits (up to 7 days)
   3. approval_web     the link's page (GET shows the bill) and button (POST decides); resumes the
                       workflow with SendTaskSuccess / SendTaskFailure
-  4. execute          re-checks against live books, records the vendor map, writes the bill once
+  4. execute          re-checks against live books, records the vendor map, marks the invoice
+                      "writing" and saves the checked proposal, then writes the bill once
+                      (a retry in "writing" skips the re-check and repeats that write)
 
 What leaves each Lambda is small and data-free (IDs, statuses, issue codes): Step Functions
 keeps step input and output for 90 days.
@@ -327,17 +329,34 @@ def execute(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         item = _load(deps, iid)
         if item.get("bill_id"):  # already written: a retry after success
             return {"invoice_id": iid, "status": "written", "bill_id": item["bill_id"]}
-        invoice = Invoice.model_validate_json(item["invoice"])
-        old = _proposal_from(item)
-        # The approver confirmed this vendor for this tax ID: record it before re-checking.
-        if old.vendor_id and invoice.issuer_tax_id:
-            deps.vendor_map.record(invoice.issuer_tax_id, old.vendor_id, approved_by="email")
-        # Re-check against live books: they may have changed during the wait.
-        fresh = build_proposal(old.answer, invoice, deps.books)
-        if fresh.status != "proposed":
-            _set(deps, iid, {"status": "needs_review", "updated_at": _now()})
-            deps.audit.append(iid, "recheck_failed", {"issues": fresh.issues})
-            return {"invoice_id": iid, "status": "needs_review", "issues": fresh.issues}
+        if item.get("status") == "writing" and item.get("written_proposal"):
+            # An earlier attempt got as far as the write and died before saving the result.
+            # QuickBooks may already hold the bill, so a re-check would call it a duplicate.
+            # Repeat the write with the proposal that passed the re-check, and the same
+            # requestid: QuickBooks replays the first result.
+            fresh = _proposal_from({"proposal": item["written_proposal"]})
+        else:
+            old = _proposal_from(item)
+            invoice = Invoice.model_validate_json(item["invoice"])
+            # The approver confirmed this vendor for this tax ID: record it before re-checking.
+            if old.vendor_id and invoice.issuer_tax_id:
+                deps.vendor_map.record(invoice.issuer_tax_id, old.vendor_id, approved_by="email")
+            # Re-check against live books: they may have changed during the wait.
+            fresh = build_proposal(old.answer, invoice, deps.books)
+            if fresh.status != "proposed":
+                _set(deps, iid, {"status": "needs_review", "updated_at": _now()})
+                deps.audit.append(iid, "recheck_failed", {"issues": fresh.issues})
+                return {"invoice_id": iid, "status": "needs_review", "issues": fresh.issues}
+            # Save what is about to be written, so a retry writes the same thing (see above).
+            _set(
+                deps,
+                iid,
+                {
+                    "status": "writing",
+                    "written_proposal": json.dumps(fresh.to_dict()),
+                    "updated_at": _now(),
+                },
+            )
         try:
             bill_id = deps.write_bill(fresh, iid)  # requestid = invoice ID: written once
         except QboError as exc:

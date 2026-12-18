@@ -319,3 +319,40 @@ def test_an_intuit_outage_is_retried(env):
     deps.write_bill = outage
     with pytest.raises(F.ProcessingError, match="QboError"):  # Step Functions retries this
         F.execute({"invoice_id": "inv1"}, deps)
+
+
+def test_execute_retry_after_write_before_status_saved(env):
+    """QuickBooks creates the bill, then the Lambda dies before saving bill_id. The retry must
+    not mistake the new bill for a duplicate; it repeats the write with the same request ID."""
+    setup, _ = env
+    deps, fake = setup()
+    F.propose({"invoice_id": "inv1"}, deps)
+    calls = []
+    sent = []
+
+    def write(p, rid):
+        sent.append(p)
+        assert p.status == "proposed" and not p.issues  # what the real writer requires
+        calls.append(rid)
+        if len(calls) == 1:
+            fake.bills.append(
+                Bill("145", "V1", date(2026, 12, 1), Decimal("116.00"), "MXN", "62", UUID)
+            )
+            raise RuntimeError("the Lambda died after QuickBooks created the bill")
+        return "145"  # QuickBooks replays the first result for a repeated requestid
+
+    deps.write_bill = write
+    with pytest.raises(F.ProcessingError):
+        F.execute({"invoice_id": "inv1"}, deps)
+    out = F.execute({"invoice_id": "inv1"}, deps)
+    assert out == {"invoice_id": "inv1", "status": "written", "bill_id": "145"}
+    assert calls == ["inv1", "inv1"]
+    first, second = sent  # the retry writes the same checked proposal
+    assert (second.vendor_id, second.lines, second.total) == (
+        first.vendor_id,
+        first.lines,
+        first.total,
+    )
+    assert second == first
+    assert [i["event"] for i in deps.audit._events("inv1")][-1] == "written"
+    assert deps.audit.verify("inv1").ok

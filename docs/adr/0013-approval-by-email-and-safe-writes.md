@@ -40,6 +40,13 @@ twice.
 - *Amended 2026-12-15.* Only Intuit-side errors (HTTP 5xx, 429) are retried. A rejection (4xx)
   can't succeed on a retry: the invoice goes to `needs_review` and the fault code is logged as a
   `write_rejected` audit event.
+- *Amended 2026-12-17.* Execute sets the invoice to `writing` just before the QuickBooks call and
+  saves the proposal that passed the re-check (`written_proposal`). If the Lambda dies after
+  QuickBooks created the bill but before the result was saved, the retry finds `writing`, skips
+  the re-check (it would see the new bill as `POSSIBLE_DUPLICATE` and end as `needs_review`) and
+  repeats the write with the same checked proposal and `requestid`, so QuickBooks replays the
+  first result and the invoice ends `written`. A `writing` invoice with no saved proposal takes
+  the normal re-check path.
 
 ### 5. Approval teaches the vendor map
 - On approval, the executor records `tax ID -> vendor ID` in our own table. The next invoice

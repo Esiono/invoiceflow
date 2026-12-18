@@ -161,6 +161,10 @@ data "aws_iam_policy_document" "workflow" {
       [for k in ["propose", "request-approval", "execute"] : "${local.fn_arn[k]}:*"],
     )
   }
+  statement {
+    actions   = ["sns:Publish"]
+    resources = [local.alerts_topic_arn]
+  }
 }
 
 resource "aws_iam_role_policy" "workflow" {

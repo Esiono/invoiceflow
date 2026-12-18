@@ -6,11 +6,35 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 
 ## [Unreleased]
 
+### Fixed
+- Execute: a retry after QuickBooks created the bill but before the result was saved now ends
+  `written` with the same bill ID, not `needs_review` with `recheck_failed`. The invoice is set to
+  `writing` before the write, with the checked proposal saved; a retry in that state skips the
+  re-check and repeats the write with that proposal and the same `requestid` (ADR-0013, M6 walkthrough). Test: `test_execute_retry_after_write_before_status_saved`.
+
+### Added
+- Alerts (`infra/envs/dev/alerts.tf`): an SNS topic with an email subscription to the approver
+  address; the `NeedsReview` state publishes the invoice ID, state name and execution ID to it;
+  CloudWatch alarms on `ExecutionsFailed` and `ExecutionsTimedOut` publish to it. After the next
+  apply, AWS emails a confirmation link once. The Step Functions role may publish to that topic only.
+
 ### Docs accuracy
+- README badges: the real CI badge and the latest release replace the hand-written release and
+  test-count badges; the test count in "Run it" is 175.
+- README AWS cost row is labelled an estimate from list prices (not measured); ADR-0009 notes the
+  M6 workflow costs more than the M3 estimate. The $0.0016 headline is unchanged.
+- Sonnet 5.5 cost per invoice is $0.00984 (1.575054 / 160 in the 2026-12-07 saved results); the earlier figure was rounded up.
+- M6 walkthrough: audit events hold status, issue codes, model, prompt version, IDs and fault
+  codes (not amounts); `recheck_failed` is in the event list. README Known limitations says what
+  the audit chain cannot detect. `docs/architecture.md` milestones table has no target dates.
+  `extract.py` docstring says the handler sets `failed`. `deploy_dev.sh` no longer quotes a resource count.
 - Quoted text in the README, M2, M4, ADR-0011 and ADR-0013 now matches the code (approval email, attack texts, prompt rule, already-decided page).
-- README: "Why it exists" is now "The problem" (who has it, an example, how it works); the
-  architecture diagram is top-down and shows every exit path (skipped, needs review, rejected,
-  approval timeout); Known limitations lists re-upload after a stopped run.
+- README: "Why it exists" is now "The problem" (who has it, an example, how it works); Known
+  limitations lists re-upload after a stopped run.
+- Architecture diagram (README and `docs/architecture.md`, identical): the main path only, top-down,
+  with the person and the approval page marked; where an invoice can stop is a table (skipped,
+  needs review, rejected, failed at Extract or Request approval, timed out, stopped at Propose or
+  Execute), and the audit log is one sentence ("every step from Propose on").
 - `docs/architecture.md`: describes the design as built in v1.0.0, uses the README's diagram, lists
   the real components and paths, and states the real secrets rule (SSM, per-Lambda read access) and
   the write boundary (the agent's tools only read; only the executor writes).
@@ -28,7 +52,6 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   mentions US–Mexico invoices.
 - `evals/README.md` lists the other saved runs (the 40-case agent run and the 10-case Sonnet check).
 - `scripts/bootstrap_infra.sh` no longer commits or pushes the provider lock file (main is protected); it prints a note to commit it in a pull request, like `deploy_dev.sh`. `store_qbo_token.sh` header says the code saves the rotated refresh token back to SSM.
-- README and `docs/architecture.md`: the architecture diagram shows only the main path; where an invoice can stop (skipped, needs review, rejected, timed out) is a table, and the audit log is one sentence.
 - Comments and docs no longer describe finished or dropped work as future: prompt caching was not added in M5 (M2 walkthrough), ADR-0012 has the measured call count, Bedrock prices are unverified because Bedrock is not the default, and several module docstrings and comments are in the present tense. No behavior change.
 
 ## [1.0.0] - 2026-12-15

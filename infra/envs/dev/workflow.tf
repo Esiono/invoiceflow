@@ -108,9 +108,21 @@ resource "aws_sfn_state_machine" "pipeline" {
         Choices = [{ Variable = "$.status", StringEquals = "written", Next = "Written" }]
         Default = "NeedsReview" # the books changed during the wait
       }
+      # A person has to look at this invoice: email the alerts topic with IDs only (no invoice
+      # data, ADR-0011). ResultPath null keeps the run's output as the step before it.
+      NeedsReview = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::sns:publish"
+        Parameters = {
+          TopicArn    = local.alerts_topic_arn
+          "Message.$" = "States.Format('Invoice {} needs review. State: {}. Execution: {}', $.invoice_id, $$.State.Name, $$.Execution.Id)"
+        }
+        ResultPath = null
+        Next       = "ReviewRequested"
+      }
       Written          = { Type = "Succeed" }
       Rejected         = { Type = "Succeed" }
-      NeedsReview      = { Type = "Succeed" }
+      ReviewRequested  = { Type = "Succeed" }
       Done             = { Type = "Succeed" }
       ExtractFailed    = { Type = "Fail", Error = "ExtractFailed", Cause = "See the Extract step's error" }
       ApprovalFailed   = { Type = "Fail", Error = "ApprovalFailed", Cause = "See the AskApproval step's error" }

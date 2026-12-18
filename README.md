@@ -6,7 +6,7 @@ proposes the QuickBooks bill, a person approves it by email, and the bill is wri
 tamper-evident audit trail. It runs on AWS (Step Functions, Lambda, DynamoDB, Terraform) with
 Claude, and every model choice is backed by an eval.
 
-![release](https://img.shields.io/badge/release-v1.0.0-blue) ![tests](https://img.shields.io/badge/tests-174%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.12-blue) ![terraform](https://img.shields.io/badge/IaC-Terraform-purple)
+[![ci](https://github.com/Esiono/invoiceflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Esiono/invoiceflow/actions/workflows/ci.yml) ![release](https://img.shields.io/github/v/release/Esiono/invoiceflow) ![python](https://img.shields.io/badge/python-3.12-blue) ![terraform](https://img.shields.io/badge/IaC-Terraform-purple)
 
 ## The problem
 Every supplier invoice needs the same manual steps before it reaches the books: read it
@@ -34,24 +34,39 @@ answer fails the checks or can't be read. Nothing reaches QuickBooks without a h
 ## Architecture
 ```mermaid
 flowchart TB
-  U["Upload: CFDI XML or PDF"] --> S3[("S3 inbox")] --> EB["EventBridge"] --> SF{{"Step Functions workflow"}}
-  SF --> EX["Extract<br/>XML parser, or Claude for PDFs"]
-  EX --> PR["Propose<br/>agent with read-only tools<br/>code checks every proposal"]
-  PR --> RA["Request approval<br/>email with signed links"]
-  RA -. "waits for a person, up to 7 days" .-> AW["Approval page"]
-  AW -->|"approve: the workflow resumes"| XE["Execute<br/>re-checks the books, writes once"]
-  XE --> QB[("QuickBooks")]
+  U(["Supplier invoice: CFDI XML or PDF"]) --> S3[("S3 inbox")]
+  S3 -->|"Object Created event"| EB["EventBridge<br/>starts one Step Functions run"]
+  EB --> EX["1 · Extract<br/>CFDI XML: exact parse, no model<br/>PDF: Claude Haiku, Sonnet if checks fail"]
+  EX --> PR["2 · Propose<br/>agent with read-only QuickBooks tools<br/>code checks every proposal"]
+  PR --> RA["3 · Request approval<br/>emails signed links; the run waits up to 7 days"]
+  RA -->|"email"| P(["Approver"])
+  P -->|"presses Approve"| AW["Approval page<br/>HMAC check, decides once"]
+  AW -->|"the run resumes"| XE["4 · Execute<br/>re-checks live books, writes once"]
+  XE -->|"requestid = invoice ID"| QB[("QuickBooks")]
+
+  classDef step fill:#e8f0fe,stroke:#1a56db,color:#111;
+  classDef human fill:#fff4e5,stroke:#b45309,color:#111;
+  classDef store fill:#f3f4f6,stroke:#6b7280,color:#111;
+  class EX,PR,RA,XE step;
+  class P,AW human;
+  class U,S3,QB store;
 ```
+
+Blue: the steps the Step Functions run executes. Orange: the person.
 
 | Stops at | When |
 |---|---|
 | Done, skipped | Duplicate upload or nothing to do |
 | Needs review (a person) | Failed checks or unreadable, flagged for injected instructions, unknown vendor, duplicate bill or agent unsure, books changed or QuickBooks rejected |
 | Rejected | The approver clicks Reject; nothing is written |
-| Failed: timed out | No decision in 7 days |
+| Failed at Extract (`ExtractFailed`) | An error in the Extract step after its retries |
+| Failed at Request approval (`ApprovalFailed`) | An error while emailing the approver or waiting |
+| Failed: timed out (`ApprovalTimedOut`) | No decision in 7 days |
+| Stopped at Propose or Execute | An error after the retries; the run stays at that step so it can be redriven |
 
-Propose, Request approval, the approval page and Execute each append to a hash-chained audit
-log in DynamoDB.
+Needs review, failures and timeouts email the alerts topic (the approver's address).
+
+Every step from Propose on appends to a hash-chained audit log in DynamoDB.
 
 ## What code enforces, and what the model decides
 | Enforced in code (the model can't skip it) | Decided by the model (and measured by evals) |
@@ -63,7 +78,7 @@ log in DynamoDB.
 | Duplicate bill check (same UUID, or same date and total) | Whether it is unsure (`needs_review`) |
 | Tools can only read; a person must approve | |
 | One write per invoice, a fresh check of the books first | |
-| Every step appended to a hash-chained audit log | |
+| Every step from Propose on appended to a hash-chained audit log | |
 
 ## Eval results
 Same invoices for every approach; "fully correct" means all 11 header fields right. Details and
@@ -73,7 +88,7 @@ caveats: [evals/README.md](evals/README.md).
 |---|---|---|---|---|---|
 | Regex baseline (no AI) | 100% | 0% | 100% | 0% | $0 |
 | Claude Haiku 5.5 | 100% | 100% | 100% | 97.5% | $0.00056 |
-| Claude Sonnet 5.5 | 100% | 100% | 100% | 100% | $0.00985 |
+| Claude Sonnet 5.5 | 100% | 100% | 100% | 100% | $0.00984 |
 | **Haiku → Sonnet fallback (default)** | **100%** | **100%** | **100%** | **100%** | **$0.00055** |
 
 The table is the 2026-12-07 comparison ([ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md)).
@@ -91,7 +106,7 @@ issue date was wrong (see Known limitations).
 |---|---|---|
 | Extraction (Haiku, fallback when needed; current M4 prompt) | about $0.0006 | [eval](evals/results/2026-12-10-synthetic.md) |
 | Posting agent (about 3 model calls) | $0.00085 | [eval](evals/results/2026-12-15-agent.md) |
-| AWS (mostly Step Functions transitions) | about $0.00015 | [ADR-0009](docs/adr/0009-m3-pipeline-design.md) |
+| AWS (mostly Step Functions transitions) | about $0.00015 (an estimate from list prices for the M3 pipeline, not measured) | [ADR-0009](docs/adr/0009-m3-pipeline-design.md) |
 
 The Mexican CFDI path skips the model for extraction. Cost is computed from the token usage the
 API returns, on every call, in one place (`src/invoiceflow/llm/pricing.py`).
@@ -114,7 +129,7 @@ API returns, on every call, in one place (`src/invoiceflow/llm/pricing.py`).
 
 ## Run it
 ```bash
-uv sync && uv run pytest -q                       # 174 tests, no cloud account needed
+uv sync && uv run pytest -q                       # 175 tests, no cloud account needed
 uv run python evals/run_eval.py --generate 120    # free: oracle vs regex on the synthetic sets
 uv run python evals/run_eval.py --dataset evals/data/synthetic_us \
   --approach claude_haiku55 --approach claude_haiku55_fallback_sonnet55 --limit 40   # paid, ~$0.05
@@ -128,6 +143,7 @@ needs an eval run before and after.
 ## Known limitations
 - **US issue date:** on 2026-12-10, one of 40 US text invoices came back with a wrong issue date
   (97.5% on that set). It is logged, not fixed; it is the only miss in 160 invoices in that run.
+- **Audit chain:** it detects edited or reordered events, but not a rewritten chain or a deleted last event, because the hashes are not keyed or anchored outside DynamoDB.
 - **QuickBooks refresh-token rotation:** the Propose and Execute functions each refresh the token.
   Intuit may rotate it on a refresh, so two overlapping refreshes can leave a stale token in SSM.
   The next call then fails until the token is stored again (`scripts/store_qbo_token.sh`).
