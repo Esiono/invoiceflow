@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Get the demo ready in one command (WSL): AWS login if needed, and the four browser tabs open
+# Get the demo ready in one command (WSL): AWS login if needed, the preflight checks, and the
+# four browser tabs open
 # so you can check you are signed in to GitHub, Gmail, AWS and the QuickBooks sandbox.
 # Usage: bash scripts/demo_prep.sh
 # Then start your screen recorder and run: uv run python scripts/demo_run.py
@@ -16,7 +17,11 @@ if ! aws sts get-caller-identity --profile "$PROFILE" >/dev/null 2>&1; then
 fi
 echo "AWS session OK ($REGION)"
 
-# 2) The tabs the demo uses, in order, in one new Chrome window.
+# 2) Everything the demo depends on (repo, tests, AWS, alerts, QuickBooks). Stop on a failure.
+bash "$REPO/scripts/demo_preflight.sh" || exit 1
+sleep 5  # time to read the results before the tabs open
+
+# 3) The tabs the demo uses, in order, in one new Chrome window.
 sm_arn="$(terraform -chdir="$REPO/infra/envs/dev" output -raw state_machine_arn)"
 urls=(
   "https://github.com/Esiono/invoiceflow"
