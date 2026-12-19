@@ -17,6 +17,8 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   address; the `NeedsReview` state publishes the invoice ID, state name and execution ID to it;
   CloudWatch alarms on `ExecutionsFailed` and `ExecutionsTimedOut` publish to it. After the next
   apply, AWS emails a confirmation link once. The Step Functions role may publish to that topic only.
+- `scripts/demo_prep.sh`: one command before a demo: reuses or renews the AWS login, opens the
+  README, Gmail, Step Functions and QuickBooks tabs in Chrome, and with `--record` starts OBS.
 
 ### Docs accuracy
 - README badges: the real CI badge and the latest release replace the hand-written release and
