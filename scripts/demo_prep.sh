@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Get the demo ready in one command (WSL): AWS login if needed, the four browser tabs, OBS.
-# Usage: bash scripts/demo_prep.sh            log in if needed, open the tabs
-#        bash scripts/demo_prep.sh --record   ...and start recording in OBS Studio
-# Then run: uv run python scripts/try_approval.py
+# Get the demo ready in one command (WSL): AWS login if needed, and the four browser tabs open
+# so you can check you are signed in to GitHub, Gmail, AWS and the QuickBooks sandbox.
+# Usage: bash scripts/demo_prep.sh
+# Then start your screen recorder and run: uv run python scripts/demo_run.py
 set -euo pipefail
 
 PROFILE=invoiceflow
 REGION=us-east-2
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 CHROME='/mnt/c/Program Files/Google/Chrome/Application/chrome.exe'
-OBS_DIR='C:\Program Files\obs-studio\bin\64bit'
 
 # 1) AWS: reuse the session if it still works, otherwise sign in again.
 if ! aws sts get-caller-identity --profile "$PROFILE" >/dev/null 2>&1; then
@@ -32,14 +31,7 @@ else
   printf 'Chrome not found; open these:\n'; printf '  %s\n' "${urls[@]}"
 fi
 
-# 3) Optional: start OBS recording (OBS must run from its own folder to find its files).
-if [ "${1:-}" = "--record" ]; then
-  cmd.exe /c "cd /d \"$OBS_DIR\" && start obs64.exe --startrecording --minimize-to-tray" \
-    >/dev/null 2>&1
-  echo "OBS is recording. Stop it from the tray icon when the demo ends."
-fi
-
 sleep 2
 clear
-echo "Ready. First command of the demo:"
-echo "  uv run python scripts/try_approval.py"
+echo "Ready. Check each tab is signed in, start recording, then run:"
+echo "  uv run python scripts/demo_run.py"
