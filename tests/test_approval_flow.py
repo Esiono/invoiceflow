@@ -267,6 +267,16 @@ def test_execute_retry_after_success_does_not_write_again(env):
     assert len(writes) == 1
 
 
+def test_propose_and_execute_reload_the_books_each_time(env):
+    setup, _ = env
+    deps, _ = setup()
+    refreshed = []
+    deps.books.books.refresh = lambda: refreshed.append(1)  # the QuickBooks reader's reload
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.execute({"invoice_id": "inv1"}, deps)
+    assert len(refreshed) == 2
+
+
 def test_errors_leave_as_type_names_only(env, caplog):
     setup, _ = env
     deps, _ = setup()

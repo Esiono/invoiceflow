@@ -208,3 +208,12 @@ def test_flagged_document_goes_to_review_even_if_numbers_add_up(aws, docs):
 
     out = process(upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf"), deps(aws, Flagging()))
     assert out["status"] == "needs_review" and "INSTRUCTIONS_IN_DOCUMENT" in out["issues"]
+
+
+def test_cfdi_with_an_unreadable_amount_goes_to_review(aws, docs, tmp_path):
+    bad = tmp_path / "bad-values.xml"
+    text = docs["mx_xml"].read_text(encoding="utf-8")
+    start = text.index('SubTotal="') + len('SubTotal="')
+    bad.write_text(text[:start] + "abc" + text[text.index('"', start) :], encoding="utf-8")
+    out = process(upload(aws[0], bad, "inbox/bad-values.xml"), deps(aws, FakeExtractor()))
+    assert (out["status"], out["reason"]) == ("needs_review", "invalid_xml")

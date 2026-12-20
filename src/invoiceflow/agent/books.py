@@ -82,7 +82,10 @@ def match_vendors(vendors: list[Vendor], query: str, limit: int = 10) -> list[Ve
     hits = []
     for v in vendors:
         name = normalize_name(v.name)
-        if tax_id_match(v.tax_id, query) or (q_name and (q_name in name or name in q_name)):
+        # An empty name (a vendor called only "S.A. de C.V.") would be "in" every query.
+        if tax_id_match(v.tax_id, query) or (
+            q_name and name and (q_name in name or name in q_name)
+        ):
             hits.append(v)
     return hits[:limit]
 
@@ -124,7 +127,7 @@ class FakeBooks:
         for v in self.vendors:
             name = normalize_name(v.name)
             if normalize_tax_id(v.tax_id) == q_id or (
-                q_name and (q_name in name or name in q_name)
+                q_name and name and (q_name in name or name in q_name)
             ):
                 hits.append(v)
         return hits[:10]
