@@ -476,3 +476,13 @@ def test_approver_sees_the_issuer_tax_id_and_reference(env):
     page = get(deps, approve)["body"]
     for text in (body, page):
         assert "ACM010203AB1" in text and UUID in text
+
+
+def test_propose_and_execute_reload_the_books_each_time(env):
+    setup, _ = env
+    deps, _ = setup()
+    refreshed = []
+    deps.books.books.refresh = lambda: refreshed.append(1)  # the QuickBooks reader's reload
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.execute({"invoice_id": "inv1"}, deps)
+    assert len(refreshed) == 2

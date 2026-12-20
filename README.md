@@ -137,7 +137,7 @@ API returns, on every call, in one place (`src/invoiceflow/llm/pricing.py`).
 
 ## Run it
 ```bash
-uv sync && uv run pytest -q                       # 175 tests, no cloud account needed
+uv sync && uv run pytest -q                       # 190 tests, no cloud account needed
 uv run python evals/run_eval.py --generate 120    # free: oracle vs regex on the synthetic sets
 uv run python evals/run_eval.py --dataset evals/data/synthetic_us \
   --approach claude_haiku55 --approach claude_haiku55_fallback_sonnet55 --limit 40   # paid, ~$0.05

@@ -344,3 +344,25 @@ def test_chain_reads_are_consistent_and_paged(ddb):
     assert all(call.get("ConsistentRead") is True for call in paged.calls)
     assert log.verify("inv4").ok and log.verify("inv4").events == 3
     assert log.has_event("inv4", "approved") and not log.has_event("inv4", "written")
+
+
+class PagedScan:
+    def __init__(self, table):
+        self.table = table
+
+    def __getattr__(self, name):
+        return getattr(self.table, name)
+
+    def scan(self, **kw):
+        start = kw.pop("ExclusiveStartKey", None)
+        items = sorted(self.table.scan(**kw)["Items"], key=lambda i: i["tax_id"], reverse=True)
+        if start is not None:
+            return {"Items": items[1:]}
+        return {"Items": items[:1], "LastEvaluatedKey": {"tax_id": items[0]["tax_id"]}}
+
+
+def test_vendor_map_reads_every_page_in_a_stable_order(ddb):
+    _, vmap = ddb
+    for tax_id in ("BBB010101AB1", "AAA010101AB1"):
+        VendorMap(vmap).record(tax_id, "V1", approved_by="email")
+    assert VendorMap(PagedScan(vmap)).tax_ids_for("V1") == ["AAA010101AB1", "BBB010101AB1"]
