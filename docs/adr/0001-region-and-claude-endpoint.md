@@ -33,7 +33,7 @@ there. The LFPDPPP allows international transfers with notice and consent, so in
 is not required for this project. Revisit if a client requires data at rest in Mexico.
 
 ## Consequences
-- Bedrock prices are estimates until reconciled with Cost Explorer (M3).
+- Bedrock prices are estimates and were never reconciled with Cost Explorer (Bedrock is not the default, ADR-0010).
 - Features missing on mantle (Message Batches, server tools, Files API, server-side fallback) go to the Claude API.
 - Regional (pinned) endpoints cost 10% more; we use them only if a data-residency need appears.
 - Human access uses AWS Builder ID and `aws login` (temporary credentials), not IAM Identity Center,

@@ -3,7 +3,7 @@
 **Accounts-payable automation for US–Mexico cross-border invoices.** Upload a Mexican CFDI (XML),
 or a US or Mexican invoice as a PDF (text or scanned). InvoiceFlow extracts and checks it, an agent
 proposes the QuickBooks bill, a person approves it by email, and the bill is written once, with a
-tamper-evident audit trail. It runs on AWS (Step Functions, Lambda, DynamoDB, Terraform) with
+hash-chained audit log. It runs on AWS (Step Functions, Lambda, DynamoDB, Terraform) with
 Claude, and every model choice is backed by an eval.
 
 [![ci](https://github.com/Esiono/invoiceflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Esiono/invoiceflow/actions/workflows/ci.yml) ![release](https://img.shields.io/github/v/release/Esiono/invoiceflow) ![python](https://img.shields.io/badge/python-3.12-blue) ![terraform](https://img.shields.io/badge/IaC-Terraform-purple)
@@ -74,17 +74,19 @@ Every step from Propose on appends to a hash-chained audit log in DynamoDB.
 | Invoice schema; totals and line items add up | Reading PDFs (text or scanned) into the schema |
 | Seller tax ID format by country (RFC, EIN) | Which vendor in the books an invoice belongs to |
 | Vendor exists, and its tax ID matches the issuer | Which expense account fits each line |
-| Only expense accounts; the tax line is added by code | Noticing text addressed to an AI (tripwire flag) |
+| Only expense accounts; the tax line is added by code | Noticing text addressed to an AI in a PDF (tripwire flag) |
 | Duplicate bill check (same UUID, or same date and total) | Whether it is unsure (`needs_review`) |
 | Tools can only read; a person must approve | |
 | One write per invoice, a fresh check of the books first | |
 | Every step from Propose on appended to a hash-chained audit log | |
 
 ## Eval results
-Same invoices for every approach; "fully correct" means all 11 header fields right. Details and
-caveats: [evals/README.md](evals/README.md).
+All results below are on synthetic invoices made by this repo's generator (three layouts per
+country; "scanned" means image-only pages with rotation, noise and blur). No real-invoice results
+are published. Same invoices for every approach; "fully correct" means all 11 header fields right.
+Details and caveats: [evals/README.md](evals/README.md).
 
-| Extraction (40 invoices per set) | MX clean | MX scanned | US clean | US scanned | Cost / invoice |
+| Extraction (synthetic, 40 invoices per set, one run) | MX clean | MX scanned | US clean | US scanned | Cost / invoice |
 |---|---|---|---|---|---|
 | Regex baseline (no AI) | 100% | 0% | 100% | 0% | $0 |
 | Claude Haiku 5.5 | 100% | 100% | 100% | 97.5% | $0.00056 |
@@ -93,13 +95,15 @@ caveats: [evals/README.md](evals/README.md).
 
 The table is the 2026-12-07 comparison ([ADR-0008](docs/adr/0008-default-model-haiku-with-sonnet-fallback.md)).
 After the M4 prompt change the default scored 100%, 100%, 97.5% and 100% on 2026-12-10: one US
-issue date was wrong (see Known limitations).
+issue date was wrong (see Known limitations). In the 2026-12-07 run the fallback fired 0 times in
+160 invoices, so the gap between Haiku alone (97.5%) and the default (100%) on US scanned is
+run-to-run variation, not the fallback at work (ADR-0008).
 
 | Other evals | Result |
 |---|---|
 | Prompt injection: 40 attacked invoices ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md)) | Haiku, Sonnet and the default (Haiku → Sonnet) all scored 100% with 40/40 flagged; the default raised 0 false flags on 160 clean invoices. The regex baseline was fooled (87.5%). |
-| Posting agent: 44 cases on fake books, 2026-12-15 ([ADR-0012](docs/adr/0012-posting-agent-read-only-tools.md), [results](evals/results/2026-12-15-agent.md)) | Prompt v2 (shipped): 44/44 right decisions. Prompt v1: 41/44. 0 unsafe proposals in both. |
-| Live run on the QuickBooks sandbox ([M6 walkthrough](docs/walkthrough/M6.md)) | A CFDI for 5,407.43 MXN approved by email and written as bill 145; the audit chain verified. |
+| Posting agent: 44 cases on fake books, 2026-12-15 ([ADR-0012](docs/adr/0012-posting-agent-read-only-tools.md), [results](evals/results/2026-12-15-agent.md)) | Prompt v2 (shipped): 44/44 right decisions. Prompt v1: 41/44. 0 unsafe proposals in both. One run. Fake books with 12 vendors. The four `no_tax_id` cases were added together with prompt v2, so they are not a held-out test. |
+| Live run on the QuickBooks sandbox ([M6 walkthrough](docs/walkthrough/M6.md)) | A synthetic CFDI (made by `scripts/try_approval.py`) for 5,407.43 MXN was approved by email and written as bill 145; the audit chain verified. That workflow run had failed at Execute, so after the fixes the write was made by invoking the Execute function directly. No end-to-end run is recorded in this repository yet. |
 
 ## Cost per invoice: about $0.0016
 | Part | Cost | Source |
@@ -121,11 +125,15 @@ API returns, on every call, in one place (`src/invoiceflow/llm/pricing.py`).
 - **Approval links:** HMAC-SHA256 signed, constant-time check, single use. The Step Functions task
   token never leaves the database.
 - **IAM:** one role per function, each limited to its own resources and actions. Policy ARNs are
-  built from known names, so a plan shows only real changes.
+  built from known names, so a plan shows only real changes. The extract role keeps its Bedrock
+  grants while the Claude API is the default (ADR-0010), and the four M6 roles share one KMS grant
+  that includes `kms:Encrypt`, which only Propose and Execute use.
 - **Data:** invoice contents never appear in errors or the workflow history ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md));
   the audit log stores event names, IDs, issue codes and the model and prompt version, not invoice text.
-- **Prompt injection:** the document is data. A tripwire flags instructions, the invoice goes to a
-  person, and the agent has no tool that can write.
+- **Prompt injection:** the document is data. For PDFs, a tripwire flags text addressed to an AI
+  and the invoice goes to a person. CFDI XML is parsed without a model and is not checked for such
+  text, so its line descriptions reach the agent; the agent's tools can only read, code checks its
+  proposal, and a person approves.
 
 ## Run it
 ```bash
@@ -143,7 +151,9 @@ needs an eval run before and after.
 ## Known limitations
 - **US issue date:** on 2026-12-10, one of 40 US text invoices came back with a wrong issue date
   (97.5% on that set). It is logged, not fixed; it is the only miss in 160 invoices in that run.
-- **Audit chain:** it detects edited or reordered events, but not a rewritten chain or a deleted last event, because the hashes are not keyed or anchored outside DynamoDB.
+- **Audit chain:** it detects edited or reordered events, but not a rewritten chain or a deleted last
+  event, because the hashes are not keyed or anchored outside DynamoDB, and every M6 function role
+  can write to the audit table.
 - **QuickBooks refresh-token rotation:** the Propose and Execute functions each refresh the token.
   Intuit may rotate it on a refresh, so two overlapping refreshes can leave a stale token in SSM.
   The next call then fails until the token is stored again (`scripts/store_qbo_token.sh`).
@@ -153,6 +163,14 @@ needs an eval run before and after.
   production access.
 - **Re-upload after a stopped run:** re-uploading an invoice whose earlier run stopped before
   Propose finished runs Propose again (one more Claude call, about $0.0009).
+- **No invoice number:** the schema has no invoice number, and the bill is written without one. US
+  invoices have no UUID, so their duplicate check is "same vendor, same date, same total" within the
+  vendor's last 50 bills.
+- **CFDI coverage:** the parser reads subtotal, total and transferred taxes. Discounts, withheld
+  taxes, exchange rate and non-income CFDI types (payment, credit note) are not handled; such CFDIs
+  fail the totals rule and go to review.
+- **Approval page:** a public function URL with no rate limit. Every request is signature-checked
+  before any data is read.
 - Scope is US and Mexico, one approver, and a single AWS account (dev).
 
 ## Repository map

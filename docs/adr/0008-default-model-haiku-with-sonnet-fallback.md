@@ -44,5 +44,5 @@ Default tier `haiku` (Haiku 5.5); fallback tier `sonnet` (Sonnet 5.5). Set in
   further. Real invoices (`data/private`) and harder synthetic cases (stamps, multi-page, credit
   notes, withholdings) are needed to separate them.
 - **The fallback's benefit is shown by design and by unit tests, not by this run** (0 fallbacks).
-  The fallback rate will be tracked in production.
+  The fallback rate is not tracked anywhere yet.
 - **40 invoices per set:** "159 of 160" is a count, not a precise error rate.

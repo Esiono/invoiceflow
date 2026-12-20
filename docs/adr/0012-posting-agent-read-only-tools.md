@@ -1,7 +1,6 @@
 # ADR-0012: Posting agent: read-only tools, a forced tool loop, and code that checks every proposal
 
-Status: Accepted (2026-12-10). Layer 1 (agent, fake books, tests). The QuickBooks sandbox client
-and the agent eval come next.
+Status: Accepted (2026-12-10). Built in M5 and M6.
 
 ## Context
 After extraction we have a correct `Invoice`. To pay it, the accounting system needs a *bill*:
@@ -60,7 +59,7 @@ API returns vendor tax IDs masked (only the last characters visible); many vendo
 - The tax-ID check compares the visible tail (at least 4 characters). If the books hold no
   usable tax ID, the proposal gets `VENDOR_TAX_ID_UNVERIFIED` and goes to a human: the match
   rests on the name alone.
-- Planned (M6): when a human approves a bill, record the verified tax ID → vendor link in our
+- Built in M6 (ADR-0013 §5): when a human approves a bill, record the verified tax ID → vendor link in our
   own table, so the next invoice from that vendor is verified without QuickBooks' help.
 - The model's vendor ID is used in a query only if it's all digits (QuickBooks IDs are), so
   model text never becomes query text.
