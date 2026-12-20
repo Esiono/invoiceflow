@@ -50,8 +50,23 @@ class AuditLog:
     def _events(self, invoice_id: str) -> list[dict[str, Any]]:
         from boto3.dynamodb.conditions import Key
 
-        resp = self.table.query(KeyConditionExpression=Key("invoice_id").eq(invoice_id))
-        return sorted(resp["Items"], key=lambda i: int(i["seq"]))
+        # Strongly consistent: an append must see the event another function wrote a moment ago,
+        # or it would pick a seq that is taken and fail.
+        kwargs: dict[str, Any] = {
+            "KeyConditionExpression": Key("invoice_id").eq(invoice_id),
+            "ConsistentRead": True,
+        }
+        items: list[dict[str, Any]] = []
+        while True:
+            resp = self.table.query(**kwargs)
+            items.extend(resp["Items"])
+            if "LastEvaluatedKey" not in resp:
+                break
+            kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
+        return sorted(items, key=lambda i: int(i["seq"]))
+
+    def has_event(self, invoice_id: str, event: str) -> bool:
+        return any(i["event"] == event for i in self._events(invoice_id))
 
     def append(self, invoice_id: str, event: str, data: dict[str, Any] | None = None) -> str:
         """Add one event; returns its hash. Data must hold no secrets or personal data."""

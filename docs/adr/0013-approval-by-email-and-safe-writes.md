@@ -17,7 +17,10 @@ twice.
 - The approval link resumes the run with `SendTaskSuccess` (approve) or `SendTaskFailure`
   (reject). A Standard workflow can wait up to a year; we set a 7-day timeout, after which the
   run ends in the `ApprovalTimedOut` fail state and the alerts topic is notified; the invoice
-  record stays `awaiting_approval`.
+  record stays `awaiting_approval`. A click after the timeout gets an "expired" page and marks
+  the approval `expired` and the invoice `approval_expired`. The decision is appended to the audit
+  log before the run resumes; if Step Functions fails for another reason, the approval goes back
+  to pending (`resume_failed` in the log) and the same link works again.
 
 ### 2. The email links carry an ID and a signature, never the task token
 - Link: `.../approval?id=<approval id>&action=approve&sig=<HMAC>`. The HMAC key lives in SSM.
