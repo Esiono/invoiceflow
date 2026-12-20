@@ -101,7 +101,7 @@ def main() -> int:
     etag = s3.put_object(Bucket=bucket, Key=key, Body=to_cfdi_xml(demo_invoice()))["ETag"]
     iid = invoice_id(key, etag.strip('"'))
     LAST.write_text(iid)
-    print(f"Uploaded s3://{bucket}/{key}\nWaiting for extract and propose (under a minute)...")
+    print(f"Uploaded to the S3 inbox: {key}\nWaiting for extract and propose (under a minute)...")
     deadline = time.time() + 120
     while time.time() < deadline:
         item = table.get_item(Key={"invoice_id": iid}).get("Item") or {}

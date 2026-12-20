@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Get the demo ready in one command (WSL): AWS login if needed, the preflight checks, and the
-# four browser tabs open
-# so you can check you are signed in to GitHub, Gmail, AWS and the QuickBooks sandbox.
+# four browser tabs open, so you can check you are signed in to GitHub, Gmail, AWS and the QuickBooks sandbox.
 # Usage: bash scripts/demo_prep.sh
 # Then start your screen recorder and run: uv run python scripts/demo_run.py
 set -euo pipefail
@@ -22,11 +21,10 @@ bash "$REPO/scripts/demo_preflight.sh" || exit 1
 sleep 5  # time to read the results before the tabs open
 
 # 3) The tabs the demo uses, in order, in one new Chrome window.
-sm_arn="$(terraform -chdir="$REPO/infra/envs/dev" output -raw state_machine_arn)"
 urls=(
   "https://github.com/Esiono/invoiceflow"
   "https://mail.google.com/mail/u/0/#search/%22Approve+bill%22"
-  "https://$REGION.console.aws.amazon.com/states/home?region=$REGION#/statemachines/view/$sm_arn"
+  "https://$REGION.console.aws.amazon.com/states/home?region=$REGION#/statemachines"
   "https://sandbox.qbo.intuit.com/app/vendors"
 )
 if [ -x "$CHROME" ]; then

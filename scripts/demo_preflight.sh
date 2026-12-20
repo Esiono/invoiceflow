@@ -29,9 +29,11 @@ tests() { uv run pytest -q 2>&1 | tail -n1 | grep -E '^[0-9]+ passed'; }
 aws_login() { aws sts get-caller-identity --query Account --output text >/dev/null && echo "signed in"; }
 state_machine() { aws stepfunctions describe-state-machine --state-machine-arn "$(tf state_machine_arn)" \
   --query status --output text | grep -x ACTIVE; }
-last_runs() { aws stepfunctions list-executions --state-machine-arn "$(tf state_machine_arn)" \
-  --max-results 5 --query 'executions[].status' --output text | tr '\t' ' ' | grep -v RUNNING || \
-  { echo "a run is still RUNNING (waiting for approval?)"; return 1; }; }
+last_runs() { local s; s="$(aws stepfunctions list-executions --state-machine-arn "$(tf state_machine_arn)" \
+  --max-results 5 --query 'executions[].status' --output text | tr '\t' ' ')" || return 1
+  [ -z "$s" ] && { echo "no runs yet"; return 0; }
+  grep -q RUNNING <<<"$s" && { echo "a run is still RUNNING (waiting for approval?)"; return 1; }
+  echo "$s"; }
 alerts() { local arn; arn="$(aws sns list-topics --query "Topics[?ends_with(TopicArn,':invoiceflow-dev-alerts')].TopicArn" --output text)"
   aws sns list-subscriptions-by-topic --topic-arn "$arn" --query 'Subscriptions[].SubscriptionArn' \
     --output text | grep -qv PendingConfirmation && echo "email subscription confirmed"; }
@@ -39,8 +41,10 @@ quickbooks() { uv run python scripts/qbo_smoke.py; }
 vendor() { uv run python - <<'PY'
 import boto3
 from invoiceflow.agent.qbo import QboAuth, QuickBooksBooks
-b = QuickBooksBooks(auth=QboAuth(ssm=boto3.client("ssm", region_name="us-east-2")), realm_id="9341458877179775")
-names = {v.name for v in b._load_vendors()}
+import os
+realm = os.environ.get("QBO_REALM_ID", "9341458877179775")  # sandbox Company ID, not secret
+b = QuickBooksBooks(auth=QboAuth(ssm=boto3.client("ssm", region_name="us-east-2")), realm_id=realm)
+names = {v.name for v in b.search_vendors("Transportes del Norte")}
 assert "Transportes del Norte" in names, "vendor missing: run scripts/qbo_setup_mxn.py"
 print("Transportes del Norte exists")
 PY

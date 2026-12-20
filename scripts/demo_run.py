@@ -61,7 +61,6 @@ def main() -> int:
     pause = parser.parse_args().pause
     subprocess.run(["clear"])
     table = boto3.resource("dynamodb", region_name=REGION).Table(tf_output("invoices_table"))
-    sfn = tf_output("state_machine_arn")
 
     open_tab(README)
     caption(
@@ -105,7 +104,7 @@ def main() -> int:
         return 1
 
     console = f"https://{REGION}.console.aws.amazon.com/states/home?region={REGION}"
-    open_tab(f"{console}#/statemachines/view/{sfn}")
+    open_tab(f"{console}#/statemachines")  # the list: no ARN (account ID) in the address bar
     caption(
         "4. Approved: the run resumed and Execute wrote the bill",
         "It re-checked the live books and sent requestid = invoice ID, so a retry can't double it.",
@@ -120,14 +119,14 @@ def main() -> int:
     run(["scripts/try_approval.py", "--status"])
     caption(
         "6. Audit trail",
-        "proposed -> approval_requested -> approved -> written, hash-chained; the chain verifies.",
+        "Each step appended one event, hash-chained to the one before; the chain verifies.",
         pause=pause,
     )
     open_tab(f"{README}#eval-results")
     caption(
         "7. Evidence",
         "Every model choice came from an eval (README tables, saved results in evals/results).",
-        "Next: real invoices, harder evals, and the two known issues listed in the README.",
+        "Next: real invoices, harder evals, and the known limitations in the README.",
         pause=pause,
     )
     print("\nDone. Stop the recording.")
