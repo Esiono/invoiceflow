@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Check everything the demo depends on, read-only, and print PASS/FAIL per item.
+# Needs QBO_REALM_ID (your sandbox company ID) exported.
 # Usage: bash scripts/demo_preflight.sh    (exit 1 if any check fails)
 set -uo pipefail
 
@@ -42,7 +43,9 @@ vendor() { uv run python - <<'PY'
 import boto3
 from invoiceflow.agent.qbo import QboAuth, QuickBooksBooks
 import os
-realm = os.environ.get("QBO_REALM_ID", "9341458877179775")  # sandbox Company ID, not secret
+realm = os.environ.get("QBO_REALM_ID", "").strip()
+if not realm:
+    raise SystemExit("Set QBO_REALM_ID to your sandbox company ID")
 b = QuickBooksBooks(auth=QboAuth(ssm=boto3.client("ssm", region_name="us-east-2")), realm_id=realm)
 names = {v.name for v in b.search_vendors("Transportes del Norte")}
 assert "Transportes del Norte" in names, "vendor missing: run scripts/qbo_setup_mxn.py"
