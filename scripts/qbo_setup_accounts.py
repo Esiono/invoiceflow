@@ -6,7 +6,7 @@
 Besides `qbo_setup_mxn.py`, this is the only script that writes to QuickBooks, and it only
 creates accounts.
 Run by a person, against the sandbox. Safe to run twice: existing accounts are left alone.
-Usage: uv run python scripts/qbo_setup_accounts.py
+Usage: QBO_REALM_ID=<sandbox company ID> uv run python scripts/qbo_setup_accounts.py
 """
 
 from __future__ import annotations
@@ -22,10 +22,11 @@ from invoiceflow.agent.qbo import (
     TAX_ACCOUNT_NAMES,
     QboAuth,
     QuickBooksBooks,
+    require_realm_id,
     urllib_http,
 )
 
-REALM_ID = os.environ.get("QBO_REALM_ID", "9341458877179775")  # sandbox Company ID, not secret
+REALM_ID = require_realm_id()
 NEW_ACCOUNTS = {
     TAX_ACCOUNT_NAMES["MX"]: ("Other Current Asset", "OtherCurrentAssets"),
     TAX_ACCOUNT_NAMES["US"]: ("Expense", "TaxesPaid"),

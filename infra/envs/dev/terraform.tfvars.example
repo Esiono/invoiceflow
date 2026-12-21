@@ -1,2 +1,3 @@
-# Copy to terraform.tfvars (git-ignored) and set your address.
+# Copy to terraform.tfvars (git-ignored) and set your approver address and sandbox company ID.
 approver_email = "you@example.com"
+qbo_realm_id   = "your-sandbox-company-id"
