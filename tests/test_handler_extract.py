@@ -217,3 +217,12 @@ def test_cfdi_with_an_unreadable_amount_goes_to_review(aws, docs, tmp_path):
     bad.write_text(text[:start] + "abc" + text[text.index('"', start) :], encoding="utf-8")
     out = process(upload(aws[0], bad, "inbox/bad-values.xml"), deps(aws, FakeExtractor()))
     assert (out["status"], out["reason"]) == ("needs_review", "invalid_xml")
+
+
+def test_malformed_issuer_tax_id_goes_to_review(aws, docs):
+    truth = Invoice.model_validate_json(docs["us_json"].read_bytes())
+    bad = truth.model_copy(update={"issuer_tax_id": "BAD"})
+    out = process(
+        upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf"), deps(aws, FakeExtractor(bad))
+    )
+    assert out["status"] == "needs_review" and "TAX_ID_FORMAT" in out["issues"]
