@@ -106,6 +106,13 @@ def _proposal_from(item: dict[str, Any]) -> Proposal:
     return Proposal(**data)
 
 
+def _refresh_books(deps: Deps) -> None:
+    """A warm Lambda keeps its books object: reload vendors and accounts for this invocation."""
+    refresh = getattr(deps.books, "refresh", None)
+    if refresh is not None:
+        refresh()
+
+
 def _guarded(step: str, invoice_id: str, fn):
     """Run a step; on any error log a redacted detail and raise the type name only."""
     try:
@@ -135,6 +142,7 @@ def propose(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     def run() -> dict[str, Any]:
         item = _load(deps, iid)
         invoice = Invoice.model_validate_json(item["invoice"])
+        _refresh_books(deps)
         p = deps.agent.propose(invoice)
         # A clean proposal, or one whose only problem is an unconfirmed vendor, goes to a person.
         ask = p.status == "proposed" or p.needs_only_vendor_confirmation
@@ -402,6 +410,7 @@ def execute(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         else:
             old = _proposal_from(item)
             invoice = Invoice.model_validate_json(item["invoice"])
+            _refresh_books(deps)
             # The approver confirmed this vendor for this tax ID: record it before re-checking.
             if old.vendor_id and invoice.issuer_tax_id:
                 deps.vendor_map.record(invoice.issuer_tax_id, old.vendor_id, approved_by="email")

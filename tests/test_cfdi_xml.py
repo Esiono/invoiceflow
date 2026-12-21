@@ -68,3 +68,17 @@ def test_blocks_entity_expansion_attack():
 <x>&b;</x>"""
     with pytest.raises(EntitiesForbidden):
         parse_cfdi_bytes(bomb)
+
+
+@pytest.mark.parametrize(
+    "old,new",
+    [
+        (b'SubTotal="1000.00"', b'SubTotal="abc"'),
+        (b'Fecha="2026-11-03T10:15:00"', b'Fecha="not-a-date"'),
+        (b'Cantidad="2"', b'Cantidad="two"'),
+    ],
+)
+def test_unreadable_values_raise_a_parse_error_without_the_value(old, new):
+    with pytest.raises(CfdiParseError) as exc:
+        parse_cfdi_bytes(CFDI_40.replace(old, new))
+    assert new.split(b'"')[1].decode() not in str(exc.value)  # errors carry no invoice data

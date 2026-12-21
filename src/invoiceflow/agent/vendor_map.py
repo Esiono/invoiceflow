@@ -37,8 +37,16 @@ class VendorMap:
     def tax_ids_for(self, vendor_id: str) -> list[str]:
         from boto3.dynamodb.conditions import Attr
 
-        resp = self.table.scan(FilterExpression=Attr("vendor_id").eq(vendor_id))
-        return [i["tax_id"] for i in resp["Items"]]
+        # A scan returns at most 1 MB per page, so read every page. Sorted, so the choice in
+        # MappedBooks is the same on every call.
+        kwargs: dict[str, Any] = {"FilterExpression": Attr("vendor_id").eq(vendor_id)}
+        tax_ids: list[str] = []
+        while True:
+            resp = self.table.scan(**kwargs)
+            tax_ids.extend(i["tax_id"] for i in resp["Items"])
+            if "LastEvaluatedKey" not in resp:
+                return sorted(tax_ids)
+            kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
 
 
 @dataclass
@@ -55,6 +63,11 @@ class MappedBooks:
             return vendor
         chosen = normalize_tax_id(hint) if normalize_tax_id(hint) in mapped else mapped[0]
         return replace(vendor, tax_id=chosen)
+
+    def refresh(self) -> None:
+        refresh = getattr(self.books, "refresh", None)
+        if refresh is not None:
+            refresh()
 
     def search_vendors(self, query: str) -> list[Vendor]:
         hits = self.books.search_vendors(query)

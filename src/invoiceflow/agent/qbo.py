@@ -5,7 +5,8 @@ gives a 1-hour access token. Intuit may return a new refresh token on a refresh;
 back to SSM at once, or the next run would hold a dead one.
 
 Reads:
-- Vendors and expense accounts are loaded once per run and matched in memory. QuickBooks
+- Vendors and expense accounts are loaded once per invocation (`refresh()` clears them; a warm
+  Lambda reuses this object) and matched in memory. QuickBooks
   can't be queried by tax ID, and returns tax IDs masked, so matching can't happen server-side.
 - A vendor's recent bills are queried when the agent asks for them.
 
@@ -144,6 +145,10 @@ class QuickBooksBooks:
             start += PAGE
 
     # ---- Books interface (read-only) ----
+
+    def refresh(self) -> None:
+        """Forget loaded vendors and accounts, so the next read sees the books as they are now."""
+        self._vendors, self._accounts, self._all_accounts = None, None, {}
 
     def _load_vendors(self) -> list[Vendor]:
         if self._vendors is None:

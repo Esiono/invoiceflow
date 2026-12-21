@@ -184,6 +184,28 @@ def test_a_mapped_tax_id_still_catches_a_lookalike(ddb):
     assert P.VENDOR_TAX_ID_MISMATCH in result.issues
 
 
+class PagedScan:
+    def __init__(self, table):
+        self.table = table
+
+    def __getattr__(self, name):
+        return getattr(self.table, name)
+
+    def scan(self, **kw):
+        start = kw.pop("ExclusiveStartKey", None)
+        items = sorted(self.table.scan(**kw)["Items"], key=lambda i: i["tax_id"], reverse=True)
+        if start is not None:
+            return {"Items": items[1:]}
+        return {"Items": items[:1], "LastEvaluatedKey": {"tax_id": items[0]["tax_id"]}}
+
+
+def test_vendor_map_reads_every_page_in_a_stable_order(ddb):
+    _, vmap = ddb
+    for tax_id in ("BBB010101AB1", "AAA010101AB1"):
+        VendorMap(vmap).record(tax_id, "V1", approved_by="email")
+    assert VendorMap(PagedScan(vmap)).tax_ids_for("V1") == ["AAA010101AB1", "BBB010101AB1"]
+
+
 # ---- bill writer -----------------------------------------------------------------------
 
 
