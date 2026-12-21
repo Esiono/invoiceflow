@@ -18,12 +18,13 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -34,6 +35,16 @@ from invoiceflow.agent.books import Account, Bill, Vendor, match_vendors
 TOKEN_URL = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer"
 SANDBOX_API = "https://sandbox-quickbooks.api.intuit.com/v3/company"
 MINOR_VERSION = "75"
+
+
+def require_realm_id(env: Mapping[str, str] | None = None) -> str:
+    """The sandbox company ID from QBO_REALM_ID; exit with a clear message when it is unset."""
+    value = (os.environ if env is None else env).get("QBO_REALM_ID", "").strip()
+    if not value:
+        raise SystemExit("Set QBO_REALM_ID to your sandbox company ID")
+    return value
+
+
 SSM_PREFIX = "/invoiceflow/dev/qbo"
 PAGE = 1000  # QuickBooks' maximum rows per query
 # Where tax lines go, by issuer country; the accounts must exist (scripts/qbo_setup_accounts.py).

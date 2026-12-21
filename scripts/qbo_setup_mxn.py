@@ -7,7 +7,7 @@
    (accounts like "Plants and Soil"), so freight had nowhere to go but "Uncategorized Expense".
 
 Writes only to the sandbox, run by a person. Safe to run twice: existing items are kept.
-Usage: uv run python scripts/qbo_setup_mxn.py
+Usage: QBO_REALM_ID=<sandbox company ID> uv run python scripts/qbo_setup_mxn.py
 """
 
 from __future__ import annotations
@@ -17,9 +17,16 @@ import os
 
 import boto3
 
-from invoiceflow.agent.qbo import MINOR_VERSION, SANDBOX_API, QboAuth, QuickBooksBooks, urllib_http
+from invoiceflow.agent.qbo import (
+    MINOR_VERSION,
+    SANDBOX_API,
+    QboAuth,
+    QuickBooksBooks,
+    require_realm_id,
+    urllib_http,
+)
 
-REALM_ID = os.environ.get("QBO_REALM_ID", "9341458877179775")  # sandbox Company ID, not secret
+REALM_ID = require_realm_id()
 VENDORS = [  # fictional; no tax ID stored, so the first bill from each goes to a person
     {"DisplayName": "Transportes del Norte", "BillAddr": {"City": "Mexicali", "Country": "MX"}},
     {"DisplayName": "Agencia Aduanal Frontera", "BillAddr": {"City": "Mexicali", "Country": "MX"}},
