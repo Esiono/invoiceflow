@@ -145,6 +145,7 @@ uv run python evals/run_agent_eval.py --tier haiku --prompt v1 --prompt v2   # p
 bash scripts/aws_login.sh && bash scripts/deploy_dev.sh                      # deploy, then plan and apply
 uv run python scripts/try_approval.py             # upload a CFDI, approve by email, --status
 ```
+Step-by-step setup for the cloud pieces: [docs/setup.md](docs/setup.md).
 Paid evals need an Anthropic API key ([setup](docs/walkthrough/M0.md)). A model or prompt change
 needs an eval run before and after.
 
