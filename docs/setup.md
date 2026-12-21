@@ -42,7 +42,12 @@ bash scripts/bedrock_enable_models.sh
 ```
 
 ## 5. Prepare the QuickBooks sandbox (once)
-Both scripts are safe to run twice.
+Every `qbo_*` script needs your sandbox company ID and exits with "Set QBO_REALM_ID to your sandbox
+company ID" without it. Export it first, in the same terminal:
+```bash
+export QBO_REALM_ID=<your sandbox company ID>
+```
+The setup scripts are safe to run twice.
 ```bash
 uv run python scripts/qbo_setup_mxn.py        # adds MXN, two Mexican vendors, importer expense accounts
 uv run python scripts/qbo_setup_accounts.py   # creates "IVA Acreditable" and "Sales Tax Paid"
@@ -52,7 +57,7 @@ uv run python scripts/qbo_accounts.py         # optional: list the expense accou
 
 ## 6. Configure and deploy the dev stack
 Copy `infra/envs/dev/terraform.tfvars.example` to `infra/envs/dev/terraform.tfvars` (git-ignored) and
-set `approver_email`. Then:
+set `approver_email` and `qbo_realm_id` (the same company ID as `QBO_REALM_ID`; it has no default). Then:
 ```bash
 bash scripts/deploy_dev.sh
 ```
