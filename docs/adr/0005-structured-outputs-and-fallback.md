@@ -17,8 +17,9 @@ Model replies can be malformed, cut off, or well-formed but wrong (numbers that 
 Option 3, then Pydantic, then business rules (`validation/rules.py`):
 - Money and quantities are strings in the schema and become `Decimal` in Pydantic: no float
   rounding, and one place decides how numbers are parsed.
-- Critical rules (total != subtotal + tax, items don't add to subtotal, total <= 0) mean the
-  answer is internally inconsistent.
+- Critical rules (total != subtotal + tax, items don't add to subtotal, total <= 0, a malformed
+  issuer tax ID) mean the answer is internally inconsistent or cannot be trusted. A critical
+  result also triggers the fallback below, so a bad issuer tax ID costs one Sonnet call.
 - One fallback: if the first model's reply is cut off, refused, unparseable or critically
   inconsistent, retry once with a larger model. If both are inconsistent, return the last
   parsed answer with its issue codes so a human reviews it (M6), instead of dropping it.
