@@ -64,7 +64,7 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 ## [1.0.0] - 2026-12-15
 
 First complete release: an invoice goes in, an agent proposes a bill, a person approves it by
-email, and it is written once to QuickBooks with a tamper-evident audit trail.
+email, and it is written once to QuickBooks with a hash-chained audit log.
 
 ### M7: release
 - README rewritten for v1.0: architecture diagram, what code enforces vs what the model decides,

@@ -251,3 +251,12 @@ def test_default_prompt_tells_the_agent_a_missing_tax_id_is_normal():
 def test_proposal_records_which_prompt_produced_it():
     result, _ = run(happy_script())
     assert result.prompt == "v2" and result.to_dict()["prompt"] == "v2"
+
+
+def test_a_vendor_named_only_by_legal_suffixes_matches_nothing():
+    from invoiceflow.agent.books import match_vendors
+
+    vendors = [Vendor("V1", "S.A. de C.V.", "", "MX"), Vendor("V2", "Acme Logistica", "", "MX")]
+    assert normalize_name("S.A. de C.V.") == ""
+    assert [v.id for v in match_vendors(vendors, "Acme")] == ["V2"]
+    assert [v.id for v in FakeBooks(vendors=vendors).search_vendors("Acme")] == ["V2"]

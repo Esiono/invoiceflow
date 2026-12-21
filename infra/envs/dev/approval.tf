@@ -224,12 +224,28 @@ data "aws_iam_policy_document" "m6" {
   # SecureString values use the AWS-managed aws/ssm key; decrypt only through SSM here.
   statement {
     sid       = "DecryptViaSsm"
-    actions   = ["kms:Decrypt", "kms:Encrypt"]
+    actions   = ["kms:Decrypt"]
     resources = ["*"]
     condition {
       test     = "StringEquals"
       variable = "kms:ViaService"
       values   = ["ssm.${var.region}.amazonaws.com"]
+    }
+  }
+
+  # Only propose and execute write a SecureString (the rotated QuickBooks refresh token), and
+  # writing one needs kms:Encrypt. The other roles only read.
+  dynamic "statement" {
+    for_each = contains(["propose", "execute"], each.key) ? [1] : []
+    content {
+      sid       = "EncryptViaSsm"
+      actions   = ["kms:Encrypt"]
+      resources = ["*"]
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["ssm.${var.region}.amazonaws.com"]
+      }
     }
   }
 

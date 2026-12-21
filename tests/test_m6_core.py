@@ -184,6 +184,28 @@ def test_a_mapped_tax_id_still_catches_a_lookalike(ddb):
     assert P.VENDOR_TAX_ID_MISMATCH in result.issues
 
 
+class PagedScan:
+    def __init__(self, table):
+        self.table = table
+
+    def __getattr__(self, name):
+        return getattr(self.table, name)
+
+    def scan(self, **kw):
+        start = kw.pop("ExclusiveStartKey", None)
+        items = sorted(self.table.scan(**kw)["Items"], key=lambda i: i["tax_id"], reverse=True)
+        if start is not None:
+            return {"Items": items[1:]}
+        return {"Items": items[:1], "LastEvaluatedKey": {"tax_id": items[0]["tax_id"]}}
+
+
+def test_vendor_map_reads_every_page_in_a_stable_order(ddb):
+    _, vmap = ddb
+    for tax_id in ("BBB010101AB1", "AAA010101AB1"):
+        VendorMap(vmap).record(tax_id, "V1", approved_by="email")
+    assert VendorMap(PagedScan(vmap)).tax_ids_for("V1") == ["AAA010101AB1", "BBB010101AB1"]
+
+
 # ---- bill writer -----------------------------------------------------------------------
 
 
@@ -311,3 +333,36 @@ def test_qbo_error_classifies_retry_and_reads_the_fault_code():
     rejected = QboError('HTTP 400: {"Fault":{"Error":[{"code":"2410"}]}}', 400)
     assert not rejected.retryable and rejected.fault_code == "2410"
     assert QboError("HTTP 503", 503).retryable and QboError("HTTP 429", 429).retryable
+
+
+class PagedTable:
+    """Wraps a table: records query kwargs and splits results into one-item pages."""
+
+    def __init__(self, table):
+        self.table, self.calls = table, []
+
+    def __getattr__(self, name):
+        return getattr(self.table, name)
+
+    def query(self, **kw):
+        self.calls.append(kw)
+        start = kw.pop("ExclusiveStartKey", None)
+        items = sorted(self.table.query(**kw)["Items"], key=lambda i: int(i["seq"]))
+        if start is not None:
+            items = [i for i in items if int(i["seq"]) > int(start["seq"])]
+        page = items[:1]
+        resp = {"Items": page}
+        if len(items) > 1:
+            resp["LastEvaluatedKey"] = {"invoice_id": page[0]["invoice_id"], "seq": page[0]["seq"]}
+        return resp
+
+
+def test_chain_reads_are_consistent_and_paged(ddb):
+    audit, _ = ddb
+    paged = PagedTable(audit)
+    log = AuditLog(paged)
+    for event in ("proposed", "approval_requested", "approved"):
+        log.append("inv4", event)
+    assert all(call.get("ConsistentRead") is True for call in paged.calls)
+    assert log.verify("inv4").ok and log.verify("inv4").events == 3
+    assert log.has_event("inv4", "approved") and not log.has_event("inv4", "written")

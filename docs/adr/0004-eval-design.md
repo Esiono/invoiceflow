@@ -27,6 +27,7 @@ Option 3.
 - Private results print only; the runner never writes files for a `private` dataset.
 
 ## Consequences
-- Synthetic data is easier than reality (clean fonts, no stamps, no handwriting); real-data
-  numbers are reported separately and are the ones that count for claims.
+- Synthetic data is easier than reality (clean fonts, no stamps, no handwriting); no
+  real-invoice results are published in this repository, so every published number is from
+  synthetic data.
 - Cost and latency are recorded per approach, so M2 can choose models on quality per dollar.

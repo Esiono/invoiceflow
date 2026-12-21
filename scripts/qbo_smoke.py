@@ -2,7 +2,7 @@
 
 Prints the company name, vendor and expense-account counts, how many vendors have a usable tax
 ID (QuickBooks masks them), and whether the tax accounts exist. Reads only.
-Usage: uv run python scripts/qbo_smoke.py
+Usage: QBO_REALM_ID=<sandbox company ID> uv run python scripts/qbo_smoke.py
 """
 
 from __future__ import annotations
@@ -12,9 +12,15 @@ import os
 import boto3
 
 from invoiceflow.agent.books import MIN_VISIBLE, normalize_tax_id
-from invoiceflow.agent.qbo import TAX_ACCOUNT_NAMES, QboAuth, QboError, QuickBooksBooks
+from invoiceflow.agent.qbo import (
+    TAX_ACCOUNT_NAMES,
+    QboAuth,
+    QboError,
+    QuickBooksBooks,
+    require_realm_id,
+)
 
-REALM_ID = os.environ.get("QBO_REALM_ID", "9341458877179775")  # sandbox Company ID, not secret
+REALM_ID = require_realm_id()
 
 
 def main() -> None:

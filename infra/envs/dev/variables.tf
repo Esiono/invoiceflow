@@ -61,9 +61,8 @@ variable "approver_email" {
 }
 
 variable "qbo_realm_id" {
-  description = "QuickBooks sandbox company ID (not secret)."
+  description = "QuickBooks sandbox company ID (not secret). Set it in git-ignored terraform.tfvars."
   type        = string
-  default     = "9341458877179775"
 }
 
 variable "approval_key_param" {

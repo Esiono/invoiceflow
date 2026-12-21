@@ -144,3 +144,20 @@ def test_missing_tax_account_says_how_to_fix():
 )
 def test_tax_id_match(stored, given, expected):
     assert tax_id_match(stored, given) is expected
+
+
+def test_refresh_reloads_vendors_and_accounts():
+    """A warm Lambda keeps the object; each propose or execute must see the books as they are."""
+    books, http, _ = make()
+
+    def count(entity):
+        return sum(f"from+{entity}" in url for _, url in http.calls)
+
+    books.search_vendors("acme")
+    books.expense_accounts()
+    books.search_vendors("acme")  # within one invocation: loaded once
+    assert (count("Vendor"), count("Account")) == (1, 1)
+    books.refresh()
+    books.search_vendors("acme")
+    books.expense_accounts()
+    assert (count("Vendor"), count("Account")) == (2, 2)

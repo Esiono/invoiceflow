@@ -4,8 +4,10 @@ The workflow (Step Functions) runs them in order:
   1. propose          agent drafts a bill from the extracted invoice; code checks it
   2. request_approval runs as a callback task: stores the task token, emails Approve/Reject links,
                       and the workflow waits (up to 7 days)
-  3. approval_web     the link's page (GET shows the bill) and button (POST decides); resumes the
-                      workflow with SendTaskSuccess / SendTaskFailure
+  3. approval_web     the link's page (GET shows the bill) and button (POST decides); records the
+                      decision in the audit log, then resumes the workflow with SendTaskSuccess /
+                      SendTaskFailure. If the run is gone (timed out), the approval is "expired";
+                      if Step Functions fails for another reason, the approval is pending again
   4. execute          re-checks against live books, records the vendor map, marks the invoice
                       "writing" and saves the checked proposal, then writes the bill once
                       (a retry in "writing" skips the re-check and repeats that write)
@@ -42,6 +44,8 @@ log = logging.getLogger()
 log.setLevel(logging.INFO)
 
 APPROVAL_TTL_SECONDS = 8 * 24 * 3600  # the workflow waits 7 days; the record lives one more
+# Step Functions errors meaning the run is no longer waiting for this token: retrying can't help.
+RUN_GONE = {"TaskTimedOut", "TaskDoesNotExist", "InvalidToken"}
 
 
 class ProcessingError(RuntimeError):
@@ -102,6 +106,13 @@ def _proposal_from(item: dict[str, Any]) -> Proposal:
     return Proposal(**data)
 
 
+def _refresh_books(deps: Deps) -> None:
+    """A warm Lambda keeps its books object: reload vendors and accounts for this invocation."""
+    refresh = getattr(deps.books, "refresh", None)
+    if refresh is not None:
+        refresh()
+
+
 def _guarded(step: str, invoice_id: str, fn):
     """Run a step; on any error log a redacted detail and raise the type name only."""
     try:
@@ -131,6 +142,7 @@ def propose(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     def run() -> dict[str, Any]:
         item = _load(deps, iid)
         invoice = Invoice.model_validate_json(item["invoice"])
+        _refresh_books(deps)
         p = deps.agent.propose(invoice)
         # A clean proposal, or one whose only problem is an unconfirmed vendor, goes to a person.
         ask = p.status == "proposed" or p.needs_only_vendor_confirmation
@@ -164,7 +176,15 @@ def propose(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
 # ---- 2. request approval (callback task) -----------------------------------------------
 
 
-def _email_html(p: Proposal, approve_url: str, reject_url: str) -> str:
+def _identity_html(p: Proposal, issuer_tax_id: str) -> str:
+    """What the approver is confirming: whose invoice, and which one."""
+    return (
+        f"<p>Issuer tax ID: <b>{html.escape(issuer_tax_id or '-')}</b> &middot; "
+        f"Reference: {html.escape(p.ref or '-')}</p>"
+    )
+
+
+def _email_html(p: Proposal, approve_url: str, reject_url: str, issuer_tax_id: str = "") -> str:
     rows = "".join(
         f"<tr><td>{html.escape(line.description)}</td><td>{html.escape(line.account_name)}</td>"
         f"<td style='text-align:right'>{line.amount:,.2f}</td></tr>"
@@ -179,6 +199,7 @@ def _email_html(p: Proposal, approve_url: str, reject_url: str) -> str:
     )
     return (
         f"<h2>Bill to approve: {html.escape(p.vendor_name)}</h2>{warning}"
+        f"{_identity_html(p, issuer_tax_id)}"
         f"<p>{html.escape(p.txn_date)} &middot; {p.total:,.2f} {html.escape(p.currency)}</p>"
         f"<table border='1' cellpadding='4'>{rows}</table>"
         f"<p>{html.escape(p.reason)}</p>"
@@ -194,6 +215,7 @@ def request_approval(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     def run() -> dict[str, Any]:
         item = _load(deps, iid)
         p = _proposal_from(item)
+        issuer_tax_id = Invoice.model_validate_json(item["invoice"]).issuer_tax_id
         aid = new_approval_id()
         deps.approvals.put_item(
             Item={
@@ -216,7 +238,7 @@ def request_approval(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
                     "Subject": {
                         "Data": f"Approve bill: {p.vendor_name} {p.total:,.2f} {p.currency}"
                     },
-                    "Body": {"Html": {"Data": _email_html(p, approve, reject)}},
+                    "Body": {"Html": {"Data": _email_html(p, approve, reject, issuer_tax_id)}},
                 }
             },
         )
@@ -267,10 +289,13 @@ def approval_web(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     approval = deps.approvals.get_item(Key={"approval_id": aid}).get("Item")
     if not approval:
         return _page(404, "Not found", "<p>This approval no longer exists.</p>")
+    if approval["state"] == "expired":
+        return _page(410, "Approval expired", "<p>This approval expired; nothing was written.</p>")
     if approval["state"] != "pending":
         return _page(200, "Already decided", f"<p>This bill was already {approval['state']}.</p>")
     iid = approval["invoice_id"]
-    p = _proposal_from(_load(deps, iid))
+    item = _load(deps, iid)
+    p = _proposal_from(item)
 
     if method != "POST":  # GET: show the bill and one button; opening a link changes nothing
         lines = "".join(
@@ -279,6 +304,7 @@ def approval_web(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
             for line in p.lines
         )
         verb = "Approve" if action == "approve" else "Reject"
+        who = _identity_html(p, Invoice.model_validate_json(item["invoice"]).issuer_tax_id)
         form = (
             "<form method='post'>"
             f"<input type='hidden' name='id' value='{html.escape(aid)}'>"
@@ -290,8 +316,8 @@ def approval_web(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         return _page(
             200,
             f"{verb}: {p.vendor_name}",
-            f"<p>{html.escape(p.txn_date)} &middot; <b>{p.total:,.2f} {html.escape(p.currency)}</b>"
-            f"</p><ul>{lines}</ul>{form}",
+            f"{who}<p>{html.escape(p.txn_date)} &middot; "
+            f"<b>{p.total:,.2f} {html.escape(p.currency)}</b></p><ul>{lines}</ul>{form}",
         )
 
     # POST: decide once. The conditional update means a second click can't decide again.
@@ -306,17 +332,60 @@ def approval_web(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         )
     except deps.approvals.meta.client.exceptions.ConditionalCheckFailedException:
         return _page(200, "Already decided", "<p>This bill was already decided.</p>")
-    if decided == "approved":
-        deps.sfn.send_task_success(
-            taskToken=approval["task_token"], output=json.dumps({"invoice_id": iid})
+    try:
+        # The decision goes into the chain before the run resumes: once it resumes, Execute
+        # appends to the same chain.
+        deps.audit.append(iid, decided, {"approval_id": aid, "via": "email link"})
+        if decided == "approved":
+            deps.sfn.send_task_success(
+                taskToken=approval["task_token"], output=json.dumps({"invoice_id": iid})
+            )
+        else:
+            deps.sfn.send_task_failure(
+                taskToken=approval["task_token"], error="Rejected", cause="Rejected by approver"
+            )
+    except Exception as exc:
+        code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
+        if code in RUN_GONE:  # the run stopped waiting (7-day timeout): nothing can resume it
+            _set_approval(deps, aid, decided, "expired")
+            _set(deps, iid, {"status": "approval_expired", "updated_at": _now()})
+            deps.audit.append(iid, "approval_expired", {"approval_id": aid, "error": code})
+            return _page(
+                410,
+                "Approval expired",
+                "<p>This approval expired: the workflow stopped waiting for a decision after 7 "
+                "days. Nothing was approved or written.</p>",
+            )
+        # Anything else may pass: put the approval back so the same link works again.
+        log.error(
+            json.dumps(
+                {"step": "approval_web", "invoice_id": iid, "error": code or type(exc).__name__}
+            )
         )
-    else:
+        _set_approval(deps, aid, decided, "pending")
+        deps.audit.append(
+            iid, "resume_failed", {"approval_id": aid, "error": code or type(exc).__name__}
+        )
+        return _page(
+            503,
+            "Try again",
+            "<p>The decision could not be passed on. Nothing changed; press the button again "
+            "in a minute.</p>",
+        )
+    if decided == "rejected":
         _set(deps, iid, {"status": "rejected", "updated_at": _now()})
-        deps.sfn.send_task_failure(
-            taskToken=approval["task_token"], error="Rejected", cause="Rejected by approver"
-        )
-    deps.audit.append(iid, decided, {"approval_id": aid, "via": "email link"})
     return _page(200, f"Bill {decided}", f"<p>Done. The bill was {decided}.</p>")
+
+
+def _set_approval(deps: Deps, aid: str, expected: str, state: str) -> None:
+    """Move an approval from the state this request set to another, and no other way."""
+    deps.approvals.update_item(
+        Key={"approval_id": aid},
+        UpdateExpression="SET #s = :s",
+        ConditionExpression="#s = :e",
+        ExpressionAttributeNames={"#s": "state"},
+        ExpressionAttributeValues={":s": state, ":e": expected},
+    )
 
 
 # ---- 4. execute ------------------------------------------------------------------------
@@ -328,6 +397,9 @@ def execute(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     def run() -> dict[str, Any]:
         item = _load(deps, iid)
         if item.get("bill_id"):  # already written: a retry after success
+            # The earlier attempt may have saved bill_id and died before its audit event.
+            if not deps.audit.has_event(iid, "written"):
+                deps.audit.append(iid, "written", {"bill_id": item["bill_id"]})
             return {"invoice_id": iid, "status": "written", "bill_id": item["bill_id"]}
         if item.get("status") == "writing" and item.get("written_proposal"):
             # An earlier attempt got as far as the write and died before saving the result.
@@ -338,6 +410,7 @@ def execute(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         else:
             old = _proposal_from(item)
             invoice = Invoice.model_validate_json(item["invoice"])
+            _refresh_books(deps)
             # The approver confirmed this vendor for this tax ID: record it before re-checking.
             if old.vendor_id and invoice.issuer_tax_id:
                 deps.vendor_map.record(invoice.issuer_tax_id, old.vendor_id, approved_by="email")

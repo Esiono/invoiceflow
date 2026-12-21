@@ -89,7 +89,8 @@ uv run python evals/run_agent_eval.py --tier haiku --limit 5                    
 | Unsafe proposals | 0 | 0 |
 | Cost per invoice | $0.00076 | $0.00085 |
 
-v1 missed 2 of 4 `no_tax_id` cases and 1 of 4 `new_kind` cases. Full table:
+v1 missed 2 of 4 `no_tax_id` cases and 1 of 4 `new_kind` cases. One run. Fake books with 12 vendors. The four `no_tax_id` cases were added together with prompt v2, so they are not a held-out test.
+The fake books also match tax IDs exactly, while the QuickBooks reader compares masked tails. Full table:
 [results/2026-12-15-agent.md](results/2026-12-15-agent.md). Design:
 [ADR-0012](../docs/adr/0012-posting-agent-read-only-tools.md).
 

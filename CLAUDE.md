@@ -19,3 +19,10 @@ Plan and milestones: docs/architecture.md. Decisions: docs/adr/.
 - Blocked by tooling: GitHub secret scanning with push protection; gitleaks in pre-commit and CI;
   `.claude/settings.json` denies reading `.env*`, `terraform.tfvars`, Terraform state and `data/private/`.
 - `data/private/` (real invoices), `*.tfvars` and state are git-ignored.
+
+## Commits
+- Conventional Commits: `type(scope): subject`, scope optional; subject 72 characters or fewer.
+- The body says why. One purpose per commit.
+- No `Claude-Session` lines and no chat or session links in commits or pull request descriptions.
+  `Co-Authored-By` lines stay.
+- Never rewrite history, force-push `main` or move a released tag without Eduardo's explicit approval.

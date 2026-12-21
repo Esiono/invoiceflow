@@ -10,7 +10,7 @@ external-entity attacks that the standard library parser does not fully stop.
 from __future__ import annotations
 
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
@@ -94,7 +94,14 @@ def parse_cfdi_bytes(data: bytes) -> Invoice:
         root = SafeET.fromstring(data)
     except SafeET.ParseError as exc:
         raise CfdiParseError(f"Invalid XML: {exc}") from exc
-    return parse_cfdi_root(root)
+    try:
+        return parse_cfdi_root(root)
+    except CfdiParseError:
+        raise
+    except (InvalidOperation, ValueError):  # pydantic's ValidationError is a ValueError
+        # A value that isn't a number or a date: the document goes to a person. The message
+        # leaves the value out, so no invoice data reaches logs or the workflow.
+        raise CfdiParseError("Invalid value in CFDI") from None
 
 
 def parse_cfdi_file(path: Path) -> Invoice:

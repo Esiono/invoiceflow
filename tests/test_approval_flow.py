@@ -267,6 +267,16 @@ def test_execute_retry_after_success_does_not_write_again(env):
     assert len(writes) == 1
 
 
+def test_propose_and_execute_reload_the_books_each_time(env):
+    setup, _ = env
+    deps, _ = setup()
+    refreshed = []
+    deps.books.books.refresh = lambda: refreshed.append(1)  # the QuickBooks reader's reload
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.execute({"invoice_id": "inv1"}, deps)
+    assert len(refreshed) == 2
+
+
 def test_errors_leave_as_type_names_only(env, caplog):
     setup, _ = env
     deps, _ = setup()
@@ -356,3 +366,123 @@ def test_execute_retry_after_write_before_status_saved(env):
     assert second == first
     assert [i["event"] for i in deps.audit._events("inv1")][-1] == "written"
     assert deps.audit.verify("inv1").ok
+
+
+# ---- resume failures, audit-log order, what the approver sees -------------------------------
+
+
+def sfn_error(code):
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": code, "Message": "x"}}, "SendTaskSuccess")
+
+
+class FailingSFN(FakeSFN):
+    def __init__(self, code):
+        super().__init__()
+        self.code = code
+
+    def send_task_success(self, **kw):
+        raise sfn_error(self.code)
+
+    def send_task_failure(self, **kw):
+        raise sfn_error(self.code)
+
+
+def approval_state(deps, q):
+    return deps.approvals.get_item(Key={"approval_id": q["id"]})["Item"]["state"]
+
+
+def events(deps, iid="inv1"):
+    return [i["event"] for i in deps.audit._events(iid)]
+
+
+@pytest.mark.parametrize("which", [0, 1])  # approve link, reject link
+def test_decision_after_workflow_timeout_marks_expired(env, which):
+    """Day 8: the run timed out at 7 days but the approval record still exists."""
+    setup, writes = env
+    deps, _ = setup()
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T"}, deps)
+    q = links(deps)[1][which]
+    deps.sfn = FailingSFN("TaskTimedOut")
+    page = post(deps, q)
+    assert page["statusCode"] == 410 and "expired" in page["body"]
+    assert approval_state(deps, q) == "expired"
+    item = deps.invoices.get_item(Key={"invoice_id": "inv1"})["Item"]
+    assert item["status"] == "approval_expired"  # not "rejected" or "awaiting_approval"
+    assert events(deps)[-1] == "approval_expired" and deps.audit.verify("inv1").ok
+    assert post(deps, q)["statusCode"] == 410  # a second click changes nothing
+    assert writes == []
+
+
+def test_transient_resume_error_leaves_the_approval_pending(env):
+    setup, _ = env
+    deps, _ = setup()
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T"}, deps)
+    _, (approve, _) = links(deps)
+    deps.sfn = FailingSFN("ThrottlingException")
+    page = post(deps, approve)
+    assert page["statusCode"] == 503
+    assert approval_state(deps, approve) == "pending"
+    status = deps.invoices.get_item(Key={"invoice_id": "inv1"})["Item"]["status"]
+    assert status == "awaiting_approval"
+    deps.sfn = FakeSFN()  # Step Functions is back: the same link works
+    assert "approved" in post(deps, approve)["body"]
+    assert deps.sfn.calls[0][0] == "success"
+    assert events(deps)[-3:] == ["approved", "resume_failed", "approved"]
+    assert deps.audit.verify("inv1").ok
+
+
+def test_decision_is_in_the_audit_log_before_the_run_resumes(env):
+    """Once the run resumes, Execute appends to the same chain; the decision must come first."""
+    setup, _ = env
+    deps, _ = setup()
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T"}, deps)
+    _, (approve, _) = links(deps)
+    seen = []
+
+    class WatchingSFN(FakeSFN):
+        def send_task_success(self, **kw):
+            seen.append(events(deps))
+            super().send_task_success(**kw)
+
+    deps.sfn = WatchingSFN()
+    post(deps, approve)
+    assert seen == [["proposed", "approval_requested", "approved"]]
+
+
+def test_execute_retry_records_written_when_the_first_append_failed(env):
+    setup, writes = env
+    deps, _ = setup()
+    F.propose({"invoice_id": "inv1"}, deps)
+    real_append = deps.audit.append
+    failed = []
+
+    def flaky_append(iid, event, data=None):
+        if event == "written" and not failed:
+            failed.append(1)
+            raise RuntimeError("audit table throttled")
+        return real_append(iid, event, data)
+
+    deps.audit.append = flaky_append
+    with pytest.raises(F.ProcessingError):
+        F.execute({"invoice_id": "inv1"}, deps)
+    assert F.execute({"invoice_id": "inv1"}, deps)["status"] == "written"
+    assert len(writes) == 1
+    assert events(deps)[-1] == "written" and deps.audit.verify("inv1").ok
+    F.execute({"invoice_id": "inv1"}, deps)  # a third run adds nothing
+    assert events(deps).count("written") == 1
+
+
+def test_approver_sees_the_issuer_tax_id_and_reference(env):
+    setup, _ = env
+    deps, _ = setup(tax_id="")  # the warning says a tax ID will be recorded: show which one
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T"}, deps)
+    body, (approve, _) = links(deps)
+    page = get(deps, approve)["body"]
+    for text in (body, page):
+        assert "ACM010203AB1" in text and UUID in text
