@@ -3,7 +3,7 @@
 #   bash scripts/run.sh <command...>
 #   e.g. bash scripts/run.sh bash scripts/deploy_dev.sh
 #        bash scripts/run.sh uv run python scripts/try_approval.py --status
-# Full output: logs/last.log (git-ignored). The summary is what to paste in the chat.
+# Full output: logs/last.log (git-ignored). The summary is the short version to share.
 # Interactive prompts (like Terraform's "yes") still work: input goes to the command.
 set -uo pipefail
 
@@ -24,7 +24,7 @@ cp "$LOG" "$REPO/logs/last.log"
 # scripts; AWS and Terraform output is already redacted of credentials).
 KEEP='Apply complete|Plan: |No changes|Error|ERROR|error:|Exception|Traceback|FAILED|failed|passed|status=|bill_id|"status"|issues=|prompt=|audit:|Stored |Created:|Added:|Exists:|Uploaded |Check your email|\| \*\*|fully correct|unsafe|Spent|cost per|Miss '
 echo
-echo "================ SUMMARY (paste this) ================"
+echo "================ SUMMARY ================"
 echo "command: $*"
 echo "exit code: $CODE   time: $(( $(date +%s) - START ))s   full log: logs/$(basename "$LOG")"
 echo "------------------------------------------------------"

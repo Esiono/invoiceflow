@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Store the QuickBooks (Intuit) app's Client ID and Client Secret in SSM Parameter Store as
 # SecureStrings, the same way as the Anthropic key. Input is hidden, so the values never land
-# in a file, in shell history, or in a chat.
+# in a file or in shell history.
 # Where to find them: developer.intuit.com -> My Hub -> App dashboard -> InvoiceFlow ->
 #   Keys and credentials (Development) -> Show credentials.
 # Usage: bash scripts/store_qbo_keys.sh
