@@ -6,6 +6,10 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 
 ## [Unreleased]
 
+### Tests
+- Cover the workflow routes, the money tolerances, stale extraction claims and the vendor-map
+  permissions.
+
 ### Fixed
 - Proposal checks: each line must carry the invoice line's amount, in the same order
   (`LINES_DONT_MATCH_INVOICE`), not only add up to the subtotal. An issuer outside MX and US or an

@@ -328,3 +328,17 @@ def test_duplicate_older_than_the_lookback_is_found_by_its_date():
     ]
     result = check(["100.00"], ["100.00"], bills=[old, *newer])
     assert P.POSSIBLE_DUPLICATE in result.issues
+
+
+@pytest.mark.parametrize(
+    "over,code",
+    [
+        ({"subtotal": Decimal("100.02"), "line_items": []}, P.LINES_DONT_MATCH_SUBTOTAL),
+        ({"total": Decimal("100.02")}, P.TOTAL_MISMATCH),
+    ],
+    ids=["subtotal", "total"],
+)
+def test_money_checks_tolerate_one_cent_and_no_more(over, code):
+    assert code in check(["100.00"], ["100.00"], **over).issues
+    one_cent = {k: Decimal("100.01") if k != "line_items" else v for k, v in over.items()}
+    assert check(["100.00"], ["100.00"], **one_cent).status == "proposed"
