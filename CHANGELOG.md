@@ -11,6 +11,20 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   `written` with the same bill ID, not `needs_review` with `recheck_failed`. The invoice is set to
   `writing` before the write, with the checked proposal saved; a retry in that state skips the
   re-check and repeats the write with that proposal and the same `requestid` (ADR-0013, M6 walkthrough). Test: `test_execute_retry_after_write_before_status_saved`.
+- Approval page (#13): the workflow waits 7 days but the approval record lives 8, so a click in that
+  gap, or any Step Functions error, used to leave the approval "approved" with nothing resumed.
+  Now, when the run is gone, the approval is `expired`, the invoice `approval_expired`, the page
+  says 410 and an `approval_expired` event is logged; on any other error the approval goes back to
+  `pending` (`resume_failed` event, 503 page) and the same link works again. A reject marks the
+  invoice `rejected` only after Step Functions accepts it. The decision is appended to the audit
+  log before the run resumes, so it cannot race Execute's append. Execute's retry records
+  `written` if the first append failed. Audit-log reads are consistent and follow every page. The
+  approval email and page show the issuer tax ID and the reference (UUID).
+- Extraction and books (#14): a CFDI with a non-numeric amount or a bad date now goes to review
+  (`CfdiParseError`, with no value in the message) instead of being marked `failed`. Propose and
+  Execute reload vendors and accounts on each invocation, so a warm Lambda cannot re-check against a
+  stale list. A vendor whose name is only legal suffixes ("S.A. de C.V.") no longer matches every
+  search. The vendor map reads every scan page and returns tax IDs in a stable order.
 
 ### Added
 - Alerts (`infra/envs/dev/alerts.tf`): an SNS topic with an email subscription to the approver
@@ -18,9 +32,24 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   CloudWatch alarms on `ExecutionsFailed` and `ExecutionsTimedOut` publish to it. After the next
   apply, AWS emails a confirmation link once. The Step Functions role may publish to that topic only.
 
+### Changed
+- Validation (#16): a malformed issuer tax ID (RFC for Mexico, EIN for the US) is now a critical
+  issue: the invoice goes to review instead of on to the agent, and the critical result triggers
+  the one Sonnet retry, so it costs one Sonnet call (ADR-0005). The receiver tax ID stays
+  non-critical. Default-model eval after the change, saved in `evals/results/2026-12-21-*`: 0
+  fallbacks on 160 documents, so the new rule added no calls on those sets.
+- QuickBooks company ID (#18): `qbo_realm_id` has no default in `infra/envs/dev/variables.tf`, and the
+  four QuickBooks scripts exit with "Set QBO_REALM_ID to your sandbox company ID" when it is unset.
+  Set `qbo_realm_id` in your `terraform.tfvars` before the next deploy and export `QBO_REALM_ID`
+  before running the scripts.
+- Least privilege (#19): the shared `DecryptViaSsm` statement in `infra/envs/dev/approval.tf` grants
+  only `kms:Decrypt`. A new `EncryptViaSsm` statement grants `kms:Encrypt` only to the Propose and
+  Execute roles, the only ones that write a SecureString. Not applied by that PR: it shows as a
+  policy update on the next `terraform apply`.
+
 ### Docs accuracy
 - README badges: the real CI badge and the latest release replace the hand-written release and
-  test-count badges; the test count in "Run it" is 175.
+  test-count badges; "Run it" states no test count.
 - README AWS cost row is labelled an estimate from list prices (not measured); ADR-0009 notes the
   M6 workflow costs more than the M3 estimate. The $0.0016 headline is unchanged.
 - Sonnet 5.5 cost per invoice is $0.00984 (1.575054 / 160 in the 2026-12-07 saved results); the earlier figure was rounded up.
@@ -28,6 +57,8 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   codes (not amounts); `recheck_failed` is in the event list. README Known limitations says what
   the audit chain cannot detect. `docs/architecture.md` milestones table has no target dates.
   `extract.py` docstring says the handler sets `failed`. `deploy_dev.sh` no longer quotes a resource count.
+- `docs/setup.md` (#17): the setup steps in dependency order (install, AWS login, bootstrap, secrets, QuickBooks sandbox, deploy, try it), taken from the script headers; the README's "Run it" links to it.
+- README: Security says which roles can `kms:Encrypt` (Propose and Execute only; the other M6 roles only decrypt), and the cost heading says the AWS part is estimated.
 - Quoted text in the README, M2, M4, ADR-0011 and ADR-0013 now matches the code (approval email, attack texts, prompt rule, already-decided page).
 - README: "Why it exists" is now "The problem" (who has it, an example, how it works); Known
   limitations lists re-upload after a stopped run.
