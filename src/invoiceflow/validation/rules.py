@@ -71,11 +71,11 @@ def validate(inv: Invoice) -> list[Issue]:
     issuer_id = inv.issuer_tax_id.upper()
     if inv.country == "MX" and not RFC_RE.match(issuer_id):
         issues.append(
-            Issue("TAX_ID_FORMAT", f"issuer RFC {inv.issuer_tax_id!r} is invalid", critical=False)
+            Issue("TAX_ID_FORMAT", f"issuer RFC {inv.issuer_tax_id!r} is invalid", critical=True)
         )
     if inv.country == "US" and not EIN_RE.match(issuer_id):
         issues.append(
-            Issue("TAX_ID_FORMAT", f"issuer EIN {inv.issuer_tax_id!r} is invalid", critical=False)
+            Issue("TAX_ID_FORMAT", f"issuer EIN {inv.issuer_tax_id!r} is invalid", critical=True)
         )
 
     receiver_id = inv.receiver_tax_id.upper()

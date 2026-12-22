@@ -65,9 +65,20 @@ def test_item_math_is_flagged_but_not_critical():
     assert not has_critical(issues)
 
 
-def test_bad_rfc_and_uuid_formats_are_non_critical():
-    issues = validate(make(issuer_tax_id="NOT-AN-RFC", uuid="1234"))
-    assert {i.code for i in issues} == {"TAX_ID_FORMAT", "UUID_FORMAT"}
+def test_bad_uuid_format_is_non_critical():
+    issues = validate(make(uuid="1234"))
+    assert {i.code for i in issues} == {"UUID_FORMAT"}
+    assert not has_critical(issues)
+
+
+def test_malformed_issuer_tax_id_is_critical():
+    assert has_critical(validate(make(issuer_tax_id="NOT-AN-RFC")))
+    assert has_critical(validate(us(issuer_tax_id="ABC010101AB1")))
+
+
+def test_malformed_receiver_tax_id_stays_non_critical():
+    issues = validate(make(receiver_tax_id="NOT-AN-RFC"))
+    assert {i.code for i in issues} == {"TAX_ID_FORMAT"}
     assert not has_critical(issues)
 
 
