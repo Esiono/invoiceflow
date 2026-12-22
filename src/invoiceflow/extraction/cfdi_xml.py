@@ -14,6 +14,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
+from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeET
 
 from invoiceflow.extraction.schema import Invoice, LineItem
@@ -26,7 +27,11 @@ TFD_NS = "http://www.sat.gob.mx/TimbreFiscalDigital"
 
 
 class CfdiParseError(ValueError):
-    """The file is not a CFDI we can read."""
+    """The file is not a CFDI we can post. `code` is the reason shown to the reviewer."""
+
+    def __init__(self, message: str, code: str = "invalid_xml") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def _ns_of(root: Element) -> str:
@@ -51,10 +56,17 @@ def parse_cfdi_root(root: Element) -> Invoice:
     ns = _ns_of(root)
     q = f"{{{ns}}}"
 
+    # Only an income CFDI ("I") is a bill to pay. A credit note ("E") has the same totals.
+    if root.get("TipoDeComprobante") != "I":
+        raise CfdiParseError("CFDI type is not income (I)", "unsupported_cfdi_type")
+
     emisor = root.find(f"{q}Emisor")
     receptor = root.find(f"{q}Receptor")
     impuestos = root.find(f"{q}Impuestos")  # top-level summary only, not per-concept
     timbre = root.find(f"{q}Complemento/{{{TFD_NS}}}TimbreFiscalDigital")
+
+    if timbre is None or not timbre.get("UUID"):
+        raise CfdiParseError("CFDI has no stamped UUID", "cfdi_not_stamped")
 
     items = [
         LineItem(
@@ -75,7 +87,7 @@ def parse_cfdi_root(root: Element) -> Invoice:
 
     return Invoice(
         country="MX",  # a CFDI is always issued by a Mexican taxpayer
-        uuid=timbre.get("UUID").upper() if timbre is not None and timbre.get("UUID") else None,
+        uuid=timbre.get("UUID").upper(),
         issuer_tax_id=_required(emisor, "Rfc", "Emisor"),
         issuer_name=emisor.get("Nombre", "") if emisor is not None else "",
         receiver_tax_id=_required(receptor, "Rfc", "Receptor"),
@@ -91,7 +103,9 @@ def parse_cfdi_root(root: Element) -> Invoice:
 
 def parse_cfdi_bytes(data: bytes) -> Invoice:
     try:
-        root = SafeET.fromstring(data)
+        root = SafeET.fromstring(data, forbid_dtd=True)  # a CFDI never has a DTD
+    except DefusedXmlException:
+        raise CfdiParseError("XML with a DTD or entities") from None
     except SafeET.ParseError as exc:
         raise CfdiParseError(f"Invalid XML: {exc}") from exc
     try:

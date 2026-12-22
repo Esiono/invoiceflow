@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 ## [Unreleased]
 
 ### Fixed
+- CFDI: only a stamped income CFDI (type I with a UUID) is extracted. Other or missing types go to
+  `needs_review` with `unsupported_cfdi_type`, an unstamped one with `cfdi_not_stamped`, and XML
+  with a DTD or entities with `invalid_xml`. A credit note used to become a bill to pay.
 - Execute: a retry after QuickBooks created the bill but before the result was saved now ends
   `written` with the same bill ID, not `needs_review` with `recheck_failed`. The invoice is set to
   `writing` before the write, with the checked proposal saved; a retry in that state skips the

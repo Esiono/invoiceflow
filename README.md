@@ -160,9 +160,11 @@ needs an eval run before and after.
 - **No invoice number:** the schema has no invoice number, and the bill is written without one. US
   invoices have no UUID, so their duplicate check is "same vendor, same date, same total" within the
   vendor's last 50 bills.
-- **CFDI coverage:** the parser reads subtotal, total and transferred taxes. Discounts, withheld
-  taxes, exchange rate and non-income CFDI types (payment, credit note) are not handled; such CFDIs
-  fail the totals rule and go to review.
+- **CFDI coverage:** only stamped income CFDIs (type I, with a UUID) are processed; credit notes,
+  payment and other types go to review. The parser reads subtotal, total and transferred taxes. A
+  CFDI with a discount or withheld taxes fails the totals rule and goes to review. `TipoCambio` is
+  ignored and does not fail that rule: the bill uses QuickBooks' exchange rate. A credit memo sent
+  as a PDF is not detected.
 - **Approval page:** a public function URL with no rate limit. Every request is signature-checked
   before any data is read.
 - Scope is US and Mexico, one approver, and a single AWS account (dev).
