@@ -32,27 +32,19 @@ strict schema and checked by business rules; a larger model gets a second try wh
 answer fails the checks or can't be read. Nothing reaches QuickBooks without a human click.
 
 ## Architecture
-```mermaid
-flowchart TB
-  U(["Supplier invoice: CFDI XML or PDF"]) --> S3[("S3 inbox")]
-  S3 -->|"Object Created event"| EB["EventBridge<br/>starts one Step Functions run"]
-  EB --> EX["1 · Extract<br/>CFDI XML: exact parse, no model<br/>PDF: Claude Haiku, Sonnet if checks fail"]
-  EX --> PR["2 · Propose<br/>agent with read-only QuickBooks tools<br/>code checks every proposal"]
-  PR --> RA["3 · Request approval<br/>emails signed links; the run waits up to 7 days"]
-  RA -->|"email"| P(["Approver"])
-  P -->|"presses Approve"| AW["Approval page<br/>HMAC check, decides once"]
-  AW -->|"the run resumes"| XE["4 · Execute<br/>re-checks live books, writes once"]
-  XE -->|"requestid = invoice ID"| QB[("QuickBooks")]
+![InvoiceFlow architecture: an uploaded invoice is extracted, an agent proposes a bill, code checks it, a person approves or rejects it by email, and an approved bill is re-checked and written once to QuickBooks. Failed checks go to review.](docs/images/architecture.svg)
 
-  classDef step fill:#e8f0fe,stroke:#1a56db,color:#111;
-  classDef human fill:#fff4e5,stroke:#b45309,color:#111;
-  classDef store fill:#f3f4f6,stroke:#6b7280,color:#111;
-  class EX,PR,RA,XE step;
-  class P,AW human;
-  class U,S3,QB store;
-```
+| Step in the diagram | What runs it |
+|---|---|
+| Invoice uploaded | S3 inbox; an EventBridge rule starts one Step Functions run per upload |
+| Extract | Lambda. CFDI XML: exact parse, no model. PDF: Claude Haiku, then Sonnet if the checks fail or it can't be read |
+| Agent proposes bill, Code checks bill | One Lambda. The agent has read-only QuickBooks tools; code checks every proposal |
+| Approval email | Lambda and SES, with HMAC-signed links; the Step Functions run waits up to 7 days |
+| Person decides | Approval page (a Lambda function URL); opening a link changes nothing, and the button decides once |
+| Write once | Lambda. Re-checks the live books, then writes with `requestid` = invoice ID |
+| Needs review | SNS alert email with IDs only |
 
-Blue: the steps the Step Functions run executes. Orange: the person.
+Where a run can stop:
 
 | Stops at | When |
 |---|---|
@@ -105,7 +97,7 @@ run-to-run variation, not the fallback at work (ADR-0008).
 | Posting agent: 44 cases on fake books, 2026-12-15 ([ADR-0012](docs/adr/0012-posting-agent-read-only-tools.md), [results](evals/results/2026-12-15-agent.md)) | Prompt v2 (shipped): 44/44 right decisions. Prompt v1: 41/44. 0 unsafe proposals in both. One run. Fake books with 12 vendors. The four `no_tax_id` cases were added together with prompt v2, so they are not a held-out test. |
 | Live run on the QuickBooks sandbox ([M6 walkthrough](docs/walkthrough/M6.md)) | A synthetic CFDI (made by `scripts/try_approval.py`) for 5,407.43 MXN was approved by email and written as bill 145; the audit chain verified. That workflow run had failed at Execute, so after the fixes the write was made by invoking the Execute function directly. No end-to-end run is recorded in this repository yet. |
 
-## Cost per invoice: about $0.0016
+## Cost per invoice: about $0.0016 (AWS part estimated)
 | Part | Cost | Source |
 |---|---|---|
 | Extraction (Haiku, fallback when needed; current M4 prompt) | about $0.0006 | [eval](evals/results/2026-12-10-synthetic.md) |
@@ -126,8 +118,9 @@ API returns, on every call, in one place (`src/invoiceflow/llm/pricing.py`).
   token never leaves the database.
 - **IAM:** one role per function, each limited to its own resources and actions. Policy ARNs are
   built from known names, so a plan shows only real changes. The extract role keeps its Bedrock
-  grants while the Claude API is the default (ADR-0010), and the four M6 roles share one KMS grant
-  that includes `kms:Encrypt`, which only Propose and Execute use.
+  grants while the Claude API is the default (ADR-0010). The four M6 roles can decrypt SecureStrings,
+  only through SSM; only Propose and Execute can also use `kms:Encrypt` (again only through SSM),
+  because they save the rotated QuickBooks refresh token (`infra/envs/dev/approval.tf`).
 - **Data:** invoice contents never appear in errors or the workflow history ([ADR-0011](docs/adr/0011-guardrails-injection-and-pii.md));
   the audit log stores event names, IDs, issue codes and the model and prompt version, not invoice text.
 - **Prompt injection:** the document is data. For PDFs, a tripwire flags text addressed to an AI
@@ -145,6 +138,7 @@ uv run python evals/run_agent_eval.py --tier haiku --prompt v1 --prompt v2   # p
 bash scripts/aws_login.sh && bash scripts/deploy_dev.sh                      # deploy, then plan and apply
 uv run python scripts/try_approval.py             # upload a CFDI, approve by email, --status
 ```
+Step-by-step setup for the cloud pieces: [docs/setup.md](docs/setup.md).
 Paid evals need an Anthropic API key ([setup](docs/walkthrough/M0.md)). A model or prompt change
 needs an eval run before and after.
 
