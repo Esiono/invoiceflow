@@ -156,7 +156,8 @@ needs an eval run before and after.
 - **SES sandbox:** approval email goes only to verified addresses, so a real deployment needs SES
   production access.
 - **Re-upload after a stopped run:** re-uploading an invoice whose earlier run stopped before
-  Propose finished runs Propose again (one more Claude call, about $0.0009).
+  Propose finished runs Propose again (one more Claude call, about $0.0009), once that run's claim
+  is 15 minutes old; an earlier re-upload ends without doing anything.
 - **No invoice number:** the schema has no invoice number, and the bill is written without one. US
   invoices have no UUID, so their duplicate check is "same vendor, same date, same total" within the
   vendor's last 50 bills.
