@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 ## [Unreleased]
 
 ### Fixed
+- Proposal checks: each line must carry the invoice line's amount, in the same order
+  (`LINES_DONT_MATCH_INVOICE`), not only add up to the subtotal. An issuer outside MX and US or an
+  unknown currency goes to review (`UNSUPPORTED_COUNTRY`, `UNSUPPORTED_CURRENCY`). The duplicate
+  check also reads the vendor's bills on the invoice date, so an older one is found.
 - Approval page: a written bill is no longer reported as expired or rejected. When Step Functions
   says the task is gone, or on a reject, the invoice changes only if it still waits for that
   approval; expiry also needs an approval at least 7 days old. A non-ASCII signature gets 403, not

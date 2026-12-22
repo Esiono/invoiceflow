@@ -49,6 +49,7 @@ class Books(Protocol):
     def expense_accounts(self) -> list[Account]: ...
     def get_account(self, account_id: str) -> Account | None: ...
     def recent_bills(self, vendor_id: str, limit: int = 5) -> list[Bill]: ...
+    def bills_on(self, vendor_id: str, txn_date: date) -> list[Bill]: ...
     def tax_account(self, country: str) -> Account: ...
 
 
@@ -145,6 +146,9 @@ class FakeBooks:
     def recent_bills(self, vendor_id: str, limit: int = 5) -> list[Bill]:
         mine = [b for b in self.bills if b.vendor_id == vendor_id]
         return sorted(mine, key=lambda b: b.txn_date, reverse=True)[:limit]
+
+    def bills_on(self, vendor_id: str, txn_date: date) -> list[Bill]:
+        return [b for b in self.bills if b.vendor_id == vendor_id and b.txn_date == txn_date]
 
     def tax_account(self, country: str) -> Account:
         account = self.get_account(TAX_ACCOUNT_IDS[country])

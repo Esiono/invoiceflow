@@ -212,6 +212,15 @@ class QuickBooksBooks:
         ).get("Bill", [])
         return [_to_bill(r) for r in rows]
 
+    def bills_on(self, vendor_id: str, txn_date: date) -> list[Bill]:
+        if not vendor_id.isdigit():  # never put model text into a query
+            return []
+        sql = (
+            f"select * from Bill where VendorRef = '{vendor_id}' "
+            f"and TxnDate = '{txn_date.isoformat()}'"
+        )
+        return [_to_bill(r) for r in self._query_all(sql, "Bill")]
+
     def tax_account(self, country: str) -> Account:
         self._load_accounts()
         name = TAX_ACCOUNT_NAMES[country]
