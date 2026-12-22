@@ -31,10 +31,10 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 - Quoted text in the README, M2, M4, ADR-0011 and ADR-0013 now matches the code (approval email, attack texts, prompt rule, already-decided page).
 - README: "Why it exists" is now "The problem" (who has it, an example, how it works); Known
   limitations lists re-upload after a stopped run.
-- Architecture diagram (README and `docs/architecture.md`, identical): the main path only, top-down,
-  with the person and the approval page marked; where an invoice can stop is a table (skipped,
-  needs review, rejected, failed at Extract or Request approval, timed out, stopped at Propose or
-  Execute), and the audit log is one sentence ("every step from Propose on").
+- Architecture diagram redrawn as an image (`docs/images/architecture.svg`), used by the README and
+  `docs/architecture.md`: it shows the code check, the rejection and the review path, not only the
+  path where everything passes. A table below it names the AWS service behind each step, a second
+  one lists where a run can stop, and the audit log is one sentence.
 - `docs/architecture.md`: describes the design as built in v1.0.0, uses the README's diagram, lists
   the real components and paths, and states the real secrets rule (SSM, per-Lambda read access) and
   the write boundary (the agent's tools only read; only the executor writes).

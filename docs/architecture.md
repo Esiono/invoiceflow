@@ -3,29 +3,21 @@
 This is the design as built in v1.0.0. Each component below says which milestone built it.
 Scope: US–Mexico cross-border invoices: Mexican CFDIs (XML + PDF) and US invoices (PDF only). See ADR-0007.
 
-The diagram and table are the same as the ones in the [README](../README.md#architecture); keep the two in sync.
+The diagram and tables are the same as the ones in the [README](../README.md#architecture); keep the two in sync.
 
-```mermaid
-flowchart TB
-  U(["Supplier invoice: CFDI XML or PDF"]) --> S3[("S3 inbox")]
-  S3 -->|"Object Created event"| EB["EventBridge<br/>starts one Step Functions run"]
-  EB --> EX["1 · Extract<br/>CFDI XML: exact parse, no model<br/>PDF: Claude Haiku, Sonnet if checks fail"]
-  EX --> PR["2 · Propose<br/>agent with read-only QuickBooks tools<br/>code checks every proposal"]
-  PR --> RA["3 · Request approval<br/>emails signed links; the run waits up to 7 days"]
-  RA -->|"email"| P(["Approver"])
-  P -->|"presses Approve"| AW["Approval page<br/>HMAC check, decides once"]
-  AW -->|"the run resumes"| XE["4 · Execute<br/>re-checks live books, writes once"]
-  XE -->|"requestid = invoice ID"| QB[("QuickBooks")]
+![InvoiceFlow architecture: an uploaded invoice is extracted, an agent proposes a bill, code checks it, a person approves or rejects it by email, and an approved bill is re-checked and written once to QuickBooks. Failed checks go to review.](images/architecture.svg)
 
-  classDef step fill:#e8f0fe,stroke:#1a56db,color:#111;
-  classDef human fill:#fff4e5,stroke:#b45309,color:#111;
-  classDef store fill:#f3f4f6,stroke:#6b7280,color:#111;
-  class EX,PR,RA,XE step;
-  class P,AW human;
-  class U,S3,QB store;
-```
+| Step in the diagram | What runs it |
+|---|---|
+| Invoice uploaded | S3 inbox; an EventBridge rule starts one Step Functions run per upload |
+| Extract | Lambda. CFDI XML: exact parse, no model. PDF: Claude Haiku, then Sonnet if the checks fail or it can't be read |
+| Agent proposes bill, Code checks bill | One Lambda. The agent has read-only QuickBooks tools; code checks every proposal |
+| Approval email | Lambda and SES, with HMAC-signed links; the Step Functions run waits up to 7 days |
+| Person decides | Approval page (a Lambda function URL); opening a link changes nothing, and the button decides once |
+| Write once | Lambda. Re-checks the live books, then writes with `requestid` = invoice ID |
+| Needs review | SNS alert email with IDs only |
 
-Blue: the steps the Step Functions run executes. Orange: the person.
+Where a run can stop:
 
 | Stops at | When |
 |---|---|
