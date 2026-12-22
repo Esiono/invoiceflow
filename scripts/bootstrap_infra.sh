@@ -20,7 +20,7 @@ if [ ! -f terraform.tfvars ]; then
 fi
 
 terraform init -input=false
-# Shows the plan first. Expect "8 to add". Type yes to create.
+# Shows the plan first. Expect "7 to add". Type yes to create.
 terraform apply
 
 cd "$REPO_ROOT"

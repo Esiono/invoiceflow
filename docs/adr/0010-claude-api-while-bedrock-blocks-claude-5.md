@@ -34,8 +34,9 @@ Option 3, with Bedrock kept as a switch:
   role may read only that parameter, and decrypt only through SSM.
 - **The key never appears** in code, Terraform, state, environment values or logs. The Lambda
   gets only the parameter's *name*.
-- **`LLM_PROVIDER=bedrock`** switches back with no code change. The Bedrock IAM grants stay in
-  place.
+- **`LLM_PROVIDER=bedrock`** switches the Extract Lambda back with no code change. The Bedrock
+  IAM grants stay in place. The switch does not reach the posting agent: the Propose Lambda (M6)
+  always calls the Claude API, so the key is still needed.
 - Same models and fallback as the eval (ADR-0008), so the eval numbers apply as measured. The
   eval itself ran on the Claude API.
 

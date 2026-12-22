@@ -58,7 +58,9 @@ Where a run can stop:
 
 Needs review, failures and timeouts email the alerts topic (the approver's address).
 
-Every step from Propose on appends to a hash-chained audit log in DynamoDB.
+The hash-chained audit log in DynamoDB records these events: `proposed`, `approval_requested`,
+`approved`, `rejected`, `resume_failed`, `approval_expired`, `recheck_failed`, `written` and
+`write_rejected`. A failed step and an approval left unanswered for 7 days are not logged.
 
 ## What code enforces, and what the model decides
 | Enforced in code (the model can't skip it) | Decided by the model (and measured by evals) |
@@ -71,7 +73,7 @@ Every step from Propose on appends to a hash-chained audit log in DynamoDB.
 | Duplicate bill check (same UUID, or same date and total) | Whether it is unsure (`needs_review`) |
 | Tools can only read; a person must approve | |
 | One write per invoice, a fresh check of the books first | |
-| Every step from Propose on appended to a hash-chained audit log | |
+| Proposal, decision and write outcome logged in a hash-chained audit log | |
 
 ## Eval results
 All results below are on synthetic invoices made by this repo's generator (three layouts per
@@ -91,6 +93,8 @@ After the M4 prompt change the default scored 100%, 100%, 97.5% and 100% on 2026
 issue date was wrong (see Known limitations). In the 2026-12-07 run the fallback fired 0 times in
 160 invoices, so the gap between Haiku alone (97.5%) and the default (100%) on US scanned is
 run-to-run variation, not the fallback at work (ADR-0008).
+The latest run of the default ([2026-12-21](evals/results/2026-12-21-synthetic.md)) scored 100% on
+all four sets with 0 fallbacks.
 
 | Other evals | Result |
 |---|---|
@@ -154,6 +158,12 @@ needs an eval run before and after.
   The next call then fails until the token is stored again (`scripts/store_qbo_token.sh`).
 - **QuickBooks sandbox only:** nothing here has touched a production company file. QuickBooks masks
   vendor tax IDs, so vendors without one are confirmed by a person once, then remembered.
+- **Re-upload after a failed approval:** an invoice whose approval email failed, or whose approval
+  expired or went unanswered, is skipped if the same file is uploaded again under the same name.
+  Upload it under a new name.
+- **Same file name:** a PDF is skipped when an XML with the same file name is in the inbox.
+- **Two copies at once:** two copies of one invoice under different names, approved within seconds
+  of each other, could both be written.
 - **SES sandbox:** approval email goes only to verified addresses, so a real deployment needs SES
   production access.
 - **Re-upload after a stopped run:** re-uploading an invoice whose earlier run stopped before

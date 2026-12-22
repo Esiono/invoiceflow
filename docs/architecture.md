@@ -31,7 +31,9 @@ Where a run can stop:
 
 Needs review, failures and timeouts email the alerts topic (the approver's address).
 
-Every step from Propose on appends to a hash-chained audit log in DynamoDB.
+The hash-chained audit log in DynamoDB records these events: `proposed`, `approval_requested`,
+`approved`, `rejected`, `resume_failed`, `approval_expired`, `recheck_failed`, `written` and
+`write_rejected`. A failed step and an approval left unanswered for 7 days are not logged.
 
 ## Components
 
@@ -40,7 +42,7 @@ Every step from Propose on appends to a hash-chained audit log in DynamoDB.
 | `src/invoiceflow/llm/` | `client.py`: model IDs and `complete()` (stop_reason handling, cost from usage); `pricing.py`: prices | M0 |
 | `evals/`, `src/invoiceflow/evaluation/`, `data/` | Eval runners, synthetic set generators with CFDI XML or JSON ground truth, metrics, the regex baseline's scoring, agent eval cases | M1 |
 | `src/invoiceflow/extraction/` | `cfdi_xml.py`: deterministic CFDI XML parser (MX); `claude_extract.py`: Claude structured extraction for MX and US PDFs, with Sonnet fallback; `baseline.py`: regex baseline | M1-M2 |
-| `src/invoiceflow/validation/` | `rules.py`: business rules (totals, RFC/EIN, dates) on the Pydantic schema | M2 |
+| `src/invoiceflow/validation/` | `rules.py`: business rules (totals, RFC/EIN) on the Pydantic schema | M2 |
 | `infra/envs/dev/` | S3, EventBridge, Step Functions, five Lambdas, four DynamoDB tables, SES identity, IAM (one stack, ADR-0009) | M3, M6 |
 | `src/invoiceflow/handlers/` | `extract.py`: claim, extract, validate, store. `approval_flow.py`: propose, request approval, approval page, execute | M3, M6 |
 | `src/invoiceflow/guardrails/` + extraction | `redact.py` (data-free errors) and the `contains_instructions` tripwire; injection eval set (ADR-0011) | M4 |
@@ -73,5 +75,6 @@ Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough
 - Every write carries an idempotency key; approving twice creates one bill.
 - Every LLM call reports cost from `usage`.
 - Secrets only in SSM Parameter Store (SecureString), read at runtime; each Lambda's role can read
-  only the parameters it needs. Bedrock (IAM role, no key) remains a switch (ADR-0010).
+  only the parameters it needs. Bedrock (IAM role, no key) remains a switch for extraction only; the
+  posting agent always calls the Claude API (ADR-0010).
 - Claim before work: a duplicate upload never pays for extraction twice.
