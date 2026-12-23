@@ -2,14 +2,14 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from defusedxml import EntitiesForbidden
 
 from invoiceflow.extraction.cfdi_xml import CfdiParseError, parse_cfdi_bytes
 
 CFDI_40 = b"""<?xml version="1.0" encoding="UTF-8"?>
 <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4"
   xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital"
-  Version="4.0" Fecha="2026-11-03T10:15:00" SubTotal="1000.00" Moneda="MXN" Total="1080.00">
+  Version="4.0" TipoDeComprobante="I" Fecha="2026-11-03T10:15:00"
+  SubTotal="1000.00" Moneda="MXN" Total="1080.00">
   <cfdi:Emisor Rfc="ABC010101AB1" Nombre="PAPELERIA DEL NORTE" RegimenFiscal="601"/>
   <cfdi:Receptor Rfc="XAXX010101000" Nombre="PUBLICO EN GENERAL" UsoCFDI="S01"/>
   <cfdi:Conceptos>
@@ -66,8 +66,9 @@ def test_blocks_entity_expansion_attack():
     bomb = b"""<?xml version="1.0"?>
 <!DOCTYPE x [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]>
 <x>&b;</x>"""
-    with pytest.raises(EntitiesForbidden):
+    with pytest.raises(CfdiParseError) as exc:
         parse_cfdi_bytes(bomb)
+    assert exc.value.code == "invalid_xml"
 
 
 @pytest.mark.parametrize(
@@ -82,3 +83,21 @@ def test_unreadable_values_raise_a_parse_error_without_the_value(old, new):
     with pytest.raises(CfdiParseError) as exc:
         parse_cfdi_bytes(CFDI_40.replace(old, new))
     assert new.split(b'"')[1].decode() not in str(exc.value)  # errors carry no invoice data
+
+
+@pytest.mark.parametrize(
+    "old,new,code",
+    [
+        (b'TipoDeComprobante="I"', b'TipoDeComprobante="E"', "unsupported_cfdi_type"),
+        (b'TipoDeComprobante="I"', b"", "unsupported_cfdi_type"),
+        (b'UUID="6f1c2a7e-1b2c-4d3e-8f90-0a1b2c3d4e5f"', b"", "cfdi_not_stamped"),
+        (b"<cfdi:Comprobante ", b"<!DOCTYPE x><cfdi:Comprobante ", "invalid_xml"),
+    ],
+    ids=["credit_note", "type_missing", "no_uuid", "dtd"],
+)
+def test_cfdi_that_is_not_a_stamped_invoice_is_refused(old, new, code):
+    assert old in CFDI_40
+    with pytest.raises(CfdiParseError) as exc:
+        parse_cfdi_bytes(CFDI_40.replace(old, new))
+    assert exc.value.code == code
+    assert "ABC010101AB1" not in str(exc.value)  # errors carry no invoice data

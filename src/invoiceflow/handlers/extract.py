@@ -164,8 +164,8 @@ def _extract(deps: Deps, bucket: str, key: str, etag: str, suffix: str) -> dict[
         if suffix == ".xml":
             return _result_fields(Extraction(parse_cfdi_bytes(data), model="cfdi-xml"))
         return _result_fields(deps.extractor().extract(data))
-    except CfdiParseError:
-        return {"status": "needs_review", "reason": "invalid_xml"}
+    except CfdiParseError as exc:
+        return {"status": "needs_review", "reason": exc.code}
     except ExtractionFailed as exc:
         return {
             "status": "needs_review",

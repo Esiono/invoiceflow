@@ -226,3 +226,23 @@ def test_malformed_issuer_tax_id_goes_to_review(aws, docs):
         upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf"), deps(aws, FakeExtractor(bad))
     )
     assert out["status"] == "needs_review" and "TAX_ID_FORMAT" in out["issues"]
+
+
+@pytest.mark.parametrize(
+    "old,new,reason",
+    [
+        ('TipoDeComprobante="I"', 'TipoDeComprobante="E"', "unsupported_cfdi_type"),
+        ('TipoDeComprobante="I"', "", "unsupported_cfdi_type"),
+        (' UUID="', ' NoUUID="', "cfdi_not_stamped"),
+        ("<cfdi:Comprobante ", "<!DOCTYPE x><cfdi:Comprobante ", "invalid_xml"),
+        ("<cfdi:Comprobante ", '<!DOCTYPE x [<!ENTITY a "b">]><cfdi:Comprobante ', "invalid_xml"),
+    ],
+    ids=["credit_note", "type_missing", "no_uuid", "dtd", "dtd_with_entity"],
+)
+def test_cfdi_that_is_not_a_stamped_invoice_goes_to_review(aws, docs, tmp_path, old, new, reason):
+    text = docs["mx_xml"].read_text(encoding="utf-8")
+    assert old in text
+    bad = tmp_path / "bad.xml"
+    bad.write_text(text.replace(old, new, 1), encoding="utf-8")
+    out = process(upload(aws[0], bad, "inbox/bad.xml"), deps(aws, FakeExtractor()))
+    assert (out["status"], out["reason"]) == ("needs_review", reason)
