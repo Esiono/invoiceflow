@@ -36,7 +36,9 @@ a real payable.
 | Vendor ID exists in the books | An invented ID |
 | Vendor's stored tax ID = invoice issuer's tax ID | Right-looking name, wrong company |
 | Every line's account is an expense account | Invented accounts; tax or asset accounts |
-| Lines add up to the subtotal; lines + tax = total | Dropped or changed amounts |
+| Lines add up to the subtotal; lines + tax = total | A wrong subtotal or total |
+| Each line has the invoice line's amount, in the same order (when the invoice has lines) | Dropped, moved or offsetting amounts |
+| The issuer's country is MX or US, and the currency is a known one | Invoices outside the scope |
 | No earlier bill with the same CFDI UUID, or same date and total | Paying twice |
 | The agent's own `needs_review` | The model saying it's unsure |
 
@@ -74,7 +76,7 @@ API returns vendor tax IDs masked (only the last characters visible); many vendo
 - **One call with all vendors and accounts pasted into the prompt.** Doesn't scale past a few
   hundred vendors, and pays to send the whole list on every invoice.
 - **Trust the agent's duplicate judgment.** It sees only the bills it asks for. Code checks the
-  vendor's last 50 bills every time.
+  vendor's last 50 bills, and the vendor's bills on the invoice's date, every time.
 
 ## Consequences
 - One invoice costs about 4 model calls instead of 1; the agent eval will measure the cost.

@@ -13,6 +13,7 @@ from typing import Any
 
 from invoiceflow.agent.books import Books, tax_id_match
 from invoiceflow.extraction.schema import Invoice
+from invoiceflow.validation.rules import KNOWN_CURRENCIES, SUPPORTED_COUNTRIES
 
 TOLERANCE = Decimal("0.01")
 DUPLICATE_LOOKBACK = 50  # how many of the vendor's latest bills the duplicate check reads
@@ -29,6 +30,10 @@ VENDOR_TAX_ID_UNVERIFIED = "VENDOR_TAX_ID_UNVERIFIED"
 ACCOUNT_NOT_EXPENSE = "ACCOUNT_NOT_EXPENSE"
 LINES_DONT_MATCH_SUBTOTAL = "LINES_DONT_MATCH_SUBTOTAL"
 TOTAL_MISMATCH = "TOTAL_MISMATCH"
+LINES_DONT_MATCH_INVOICE = "LINES_DONT_MATCH_INVOICE"
+# Held here rather than by a critical extraction rule, which would pay for a Sonnet retry.
+UNSUPPORTED_COUNTRY = "UNSUPPORTED_COUNTRY"
+UNSUPPORTED_CURRENCY = "UNSUPPORTED_CURRENCY"
 POSSIBLE_DUPLICATE = "POSSIBLE_DUPLICATE"
 
 
@@ -95,6 +100,10 @@ def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Pr
     )
     if answer.get("decision") != "propose":
         issues.append(AGENT_ASKED_REVIEW)
+    if invoice.country not in SUPPORTED_COUNTRIES:
+        issues.append(UNSUPPORTED_COUNTRY)
+    if invoice.currency not in KNOWN_CURRENCIES:
+        issues.append(UNSUPPORTED_CURRENCY)
 
     # Vendor: must exist, and its stored tax ID must be the invoice issuer's (or end the same
     # way, when the books show it masked).
@@ -137,10 +146,16 @@ def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Pr
         > TOLERANCE
     ):
         issues.append(LINES_DONT_MATCH_SUBTOTAL)
+    # A matching sum is not enough: each line must carry the invoice's amount, in its order, or an
+    # amount can end up in another line's account. Descriptions may be reworded, so not compared.
+    if invoice.line_items and [line.amount for line in proposal.lines] != [
+        item.amount for item in invoice.line_items
+    ]:
+        issues.append(LINES_DONT_MATCH_INVOICE)
 
     # Tax line: chosen by code from the issuer's country, never by the model.
     # MX: IVA you can credit is an asset; US: sales tax paid is an expense.
-    if invoice.tax_total > 0 and invoice.country in ("MX", "US"):
+    if invoice.tax_total > 0 and invoice.country in SUPPORTED_COUNTRIES:
         tax = books.tax_account(invoice.country)
         label = "IVA" if invoice.country == "MX" else "Sales tax"
         proposal.lines.append(ProposedLine(label, invoice.tax_total, tax.id, tax.name))
@@ -150,7 +165,11 @@ def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Pr
 
     # Duplicate: same CFDI UUID, or same date and total, already in the vendor's bills.
     if vendor is not None:
-        for bill in books.recent_bills(vendor.id, limit=DUPLICATE_LOOKBACK):
+        # The latest bills find a repeated UUID; the date's bills find an older same-total one.
+        for bill in [
+            *books.recent_bills(vendor.id, limit=DUPLICATE_LOOKBACK),
+            *books.bills_on(vendor.id, invoice.issue_date),
+        ]:
             same_ref = bool(invoice.uuid) and bill.ref.upper() == invoice.uuid
             same_amount = bill.txn_date == invoice.issue_date and bill.total == invoice.total
             if same_ref or same_amount:

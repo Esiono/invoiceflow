@@ -67,6 +67,7 @@ Every step from Propose on appends to a hash-chained audit log in DynamoDB.
 | Seller tax ID format by country (RFC, EIN) | Which vendor in the books an invoice belongs to |
 | Vendor exists, and its tax ID matches the issuer | Which expense account fits each line |
 | Only expense accounts; the tax line is added by code | Noticing text addressed to an AI in a PDF (tripwire flag) |
+| Line amounts match the invoice line by line; MX or US issuer, known currency | |
 | Duplicate bill check (same UUID, or same date and total) | Whether it is unsure (`needs_review`) |
 | Tools can only read; a person must approve | |
 | One write per invoice, a fresh check of the books first | |
@@ -159,8 +160,8 @@ needs an eval run before and after.
   Propose finished runs Propose again (one more Claude call, about $0.0009), once that run's claim
   is 15 minutes old; an earlier re-upload ends without doing anything.
 - **No invoice number:** the schema has no invoice number, and the bill is written without one. US
-  invoices have no UUID, so their duplicate check is "same vendor, same date, same total" within the
-  vendor's last 50 bills.
+  invoices have no UUID, so their duplicate check is "same vendor, same date, same total". The
+  same-UUID check reads the vendor's last 50 bills and the bills on the invoice's date.
 - **CFDI coverage:** only stamped income CFDIs (type I, with a UUID) are processed; credit notes,
   payment and other types go to review. The parser reads subtotal, total and transferred taxes. A
   CFDI with a discount or withheld taxes fails the totals rule and goes to review. `TipoCambio` is
