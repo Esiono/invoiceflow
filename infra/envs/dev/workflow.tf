@@ -56,15 +56,21 @@ resource "aws_sfn_state_machine" "pipeline" {
         Resource = "arn:aws:states:::lambda:invoke"
         Parameters = {
           FunctionName = local.fn_arn["propose"]
-          Payload      = { "invoice_id.$" = "$.invoice_id" }
+          Payload = {
+            "invoice_id.$"   = "$.invoice_id"
+            "execution_id.$" = "$$.Execution.Id"
+          }
         }
         OutputPath = "$.Payload"
         Retry      = [local.lambda_service_retry]
         Next       = "RouteProposal"
       }
       RouteProposal = {
-        Type    = "Choice"
-        Choices = [{ Variable = "$.status", StringEquals = "awaiting_approval", Next = "AskApproval" }]
+        Type = "Choice"
+        Choices = [
+          { Variable = "$.status", StringEquals = "awaiting_approval", Next = "AskApproval" },
+          { Variable = "$.status", StringEquals = "duplicate_run", Next = "Done" }, # another run has it
+        ]
         Default = "NeedsReview" # duplicate, unknown vendor, lookalike, or the agent asked
       }
       # Callback task: the run pauses here until the approval page calls SendTaskSuccess

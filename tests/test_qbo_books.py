@@ -1,5 +1,6 @@
 """QuickBooks reader tests with a fake HTTP function and a fake SSM: no network, no Intuit."""
 
+import urllib.parse
 from datetime import date
 from decimal import Decimal
 
@@ -161,3 +162,18 @@ def test_refresh_reloads_vendors_and_accounts():
     books.search_vendors("acme")
     books.expense_accounts()
     assert (count("Vendor"), count("Account")) == (2, 2)
+
+
+def test_bills_on_queries_the_vendor_and_date():
+    books, http, _ = make()
+    (bill,) = books.bills_on("56", date(2026, 11, 3))
+    query = urllib.parse.unquote_plus(http.calls[-1][1])
+    assert "VendorRef = '56' and TxnDate = '2026-11-03'" in query
+    assert bill.id == "145"
+
+
+@pytest.mark.parametrize("bad", ["56' or '1'='1", "abc", "", "56;"])
+def test_model_text_never_reaches_a_date_query(bad):
+    books, http, _ = make()
+    assert books.bills_on(bad, date(2026, 11, 3)) == []
+    assert http.calls == []

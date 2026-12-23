@@ -1,5 +1,6 @@
 """Lambda handler against emulated S3 and DynamoDB (moto): no AWS account, no cost."""
 
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -226,3 +227,33 @@ def test_malformed_issuer_tax_id_goes_to_review(aws, docs):
         upload(aws[0], docs["us_pdf"], "inbox/us-0000.pdf"), deps(aws, FakeExtractor(bad))
     )
     assert out["status"] == "needs_review" and "TAX_ID_FORMAT" in out["issues"]
+
+
+@pytest.mark.parametrize(
+    "old,new,reason",
+    [
+        ('TipoDeComprobante="I"', 'TipoDeComprobante="E"', "unsupported_cfdi_type"),
+        ('TipoDeComprobante="I"', "", "unsupported_cfdi_type"),
+        (' UUID="', ' NoUUID="', "cfdi_not_stamped"),
+        ("<cfdi:Comprobante ", "<!DOCTYPE x><cfdi:Comprobante ", "invalid_xml"),
+        ("<cfdi:Comprobante ", '<!DOCTYPE x [<!ENTITY a "b">]><cfdi:Comprobante ', "invalid_xml"),
+    ],
+    ids=["credit_note", "type_missing", "no_uuid", "dtd", "dtd_with_entity"],
+)
+def test_cfdi_that_is_not_a_stamped_invoice_goes_to_review(aws, docs, tmp_path, old, new, reason):
+    text = docs["mx_xml"].read_text(encoding="utf-8")
+    assert old in text
+    bad = tmp_path / "bad.xml"
+    bad.write_text(text.replace(old, new, 1), encoding="utf-8")
+    out = process(upload(aws[0], bad, "inbox/bad.xml"), deps(aws, FakeExtractor()))
+    assert (out["status"], out["reason"]) == ("needs_review", reason)
+
+
+@pytest.mark.parametrize("minutes,status", [(14, "processing"), (16, "extracted")])
+def test_only_a_stale_extraction_claim_is_taken_over(aws, docs, minutes, status):
+    """A Lambda that crashed or timed out leaves its claim as "processing"."""
+    event = upload(aws[0], docs["mx_xml"], "inbox/syn-0000.xml")
+    claimed = (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
+    iid = invoice_id(event["key"], event["etag"].strip('"'))
+    aws[1].put_item(Item={"invoice_id": iid, "status": "processing", "claimed_at": claimed})
+    assert process(event, deps(aws, FakeExtractor()))["status"] == status

@@ -3,7 +3,7 @@ and QuickBooks. No network, no cost."""
 
 import json
 import urllib.parse
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import boto3
@@ -405,9 +405,11 @@ def test_decision_after_workflow_timeout_marks_expired(env, which):
     F.propose({"invoice_id": "inv1"}, deps)
     F.request_approval({"invoice_id": "inv1", "task_token": "T"}, deps)
     q = links(deps)[1][which]
+    age_approval(deps, q, days=8)
     deps.sfn = FailingSFN("TaskTimedOut")
     page = post(deps, q)
     assert page["statusCode"] == 410 and "expired" in page["body"]
+    assert "Nothing was" not in page["body"] and "nothing was" not in page["body"]
     assert approval_state(deps, q) == "expired"
     item = deps.invoices.get_item(Key={"invoice_id": "inv1"})["Item"]
     assert item["status"] == "approval_expired"  # not "rejected" or "awaiting_approval"
@@ -486,3 +488,198 @@ def test_approver_sees_the_issuer_tax_id_and_reference(env):
     page = get(deps, approve)["body"]
     for text in (body, page):
         assert "ACM010203AB1" in text and UUID in text
+
+
+# ---- lost responses, late rejects, duplicate runs ------------------------------------------
+
+
+def age_approval(deps, q, days):
+    deps.approvals.update_item(
+        Key={"approval_id": q["id"]},
+        UpdateExpression="SET created_at = :t",
+        ExpressionAttributeValues={":t": (datetime.now(UTC) - timedelta(days=days)).isoformat()},
+    )
+
+
+def status_of(deps, iid="inv1"):
+    return deps.invoices.get_item(Key={"invoice_id": iid})["Item"]["status"]
+
+
+def emailed(deps, execution="run-1"):
+    """Propose and send the email, as one run does; returns the approve and reject links."""
+    F.propose({"invoice_id": "inv1", "execution_id": execution}, deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T"}, deps)
+    return links(deps)[1]
+
+
+class LostResponseSFN(FakeSFN):
+    """Step Functions accepts the first call, its answer is lost, and the SDK's retry is told
+    the task is gone. `meanwhile` is what the resumed run did before that."""
+
+    def __init__(self, meanwhile=lambda: None):
+        super().__init__()
+        self.meanwhile = meanwhile
+
+    def send_task_success(self, **kw):
+        self.meanwhile()
+        raise sfn_error("TaskTimedOut")
+
+
+@pytest.mark.parametrize("age_days", [0, 8])
+def test_lost_response_after_the_bill_was_written_is_not_reported_as_expired(env, age_days):
+    setup, writes = env
+    deps, _ = setup()
+    approve, _ = emailed(deps)
+    age_approval(deps, approve, days=age_days)
+    deps.sfn = LostResponseSFN(lambda: F.execute({"invoice_id": "inv1"}, deps))
+    page = post(deps, approve)
+    assert len(writes) == 1 and status_of(deps) == "written"
+    assert page["statusCode"] == 200 and "status is written" in page["body"]
+    assert "approval_expired" not in events(deps)
+    assert approval_state(deps, approve) == "approved"
+
+
+def test_young_approval_with_a_gone_run_leaves_the_invoice_alone(env):
+    """The response was lost and Execute has not started writing yet."""
+    setup, _ = env
+    deps, _ = setup()
+    approve, _ = emailed(deps)
+    deps.sfn = LostResponseSFN()
+    page = post(deps, approve)
+    assert page["statusCode"] == 200 and "check the invoice status" in page["body"]
+    assert "nothing was" not in page["body"].lower()
+    assert status_of(deps) == "awaiting_approval"
+    assert "approval_expired" not in events(deps)
+
+
+def test_old_approval_that_is_not_the_current_one_does_not_expire_the_invoice(env):
+    setup, _ = env
+    deps, _ = setup()
+    old, _ = emailed(deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T2"}, deps)
+    age_approval(deps, old, days=8)
+    deps.sfn = FailingSFN("TaskTimedOut")
+    post(deps, old)
+    assert status_of(deps) == "awaiting_approval"
+
+
+def test_reject_from_a_second_email_cannot_overwrite_written(env):
+    setup, _ = env
+    deps, _ = setup()
+    first_approve, _ = emailed(deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T2"}, deps)
+    _, second_reject = links(deps)[1]
+    post(deps, first_approve)
+    F.execute({"invoice_id": "inv1"}, deps)
+    page = post(deps, second_reject)
+    assert status_of(deps) == "written"
+    assert "status is written" in page["body"]
+
+
+def test_reject_clicked_as_soon_as_the_email_arrives_is_recorded(env):
+    setup, _ = env
+    deps, _ = setup()
+
+    class FastClicker(FakeSES):
+        def send_email(self, **kw):
+            super().send_email(**kw)
+            post(deps, links(deps)[1][1])
+
+    deps.ses = FastClicker()
+    F.propose({"invoice_id": "inv1"}, deps)
+    F.request_approval({"invoice_id": "inv1", "task_token": "T"}, deps)
+    assert status_of(deps) == "rejected"
+
+
+def run_propose(deps, execution):
+    out = F.propose({"invoice_id": "inv1", "execution_id": execution}, deps)
+    if out["status"] == "awaiting_approval":  # RouteProposal
+        F.request_approval({"invoice_id": "inv1", "task_token": execution}, deps)
+    return out
+
+
+def test_two_runs_proposing_at_once_send_one_email(env):
+    setup, _ = env
+    deps, _ = setup()
+    agent, second = deps.agent, []
+
+    class SecondRunArrivesMeanwhile:
+        def propose(self, inv):
+            if not second:
+                second.append(None)
+                second[0] = run_propose(deps, "run-2")
+            return agent.propose(inv)
+
+    deps.agent = SecondRunArrivesMeanwhile()
+    assert run_propose(deps, "run-1")["status"] == "awaiting_approval"
+    assert second[0]["status"] == "duplicate_run"
+    assert len(deps.ses.sent) == 1
+
+
+class BrokenAgent:
+    def propose(self, inv):
+        raise RuntimeError("the model API is down")
+
+
+def stopped_run(deps):
+    agent, deps.agent = deps.agent, BrokenAgent()
+    with pytest.raises(F.ProcessingError):
+        run_propose(deps, "run-1")
+    deps.agent = agent
+
+
+def test_a_redrive_of_the_same_run_still_proposes(env):
+    setup, _ = env
+    deps, _ = setup()
+    stopped_run(deps)
+    assert run_propose(deps, "run-1")["status"] == "awaiting_approval"
+
+
+@pytest.mark.parametrize("minutes,status", [(14, "duplicate_run"), (16, "awaiting_approval")])
+def test_another_run_takes_over_only_a_stale_claim(env, minutes, status):
+    setup, _ = env
+    deps, _ = setup()
+    stopped_run(deps)
+    deps.invoices.update_item(
+        Key={"invoice_id": "inv1"},
+        UpdateExpression="SET propose_claimed_at = :t",
+        ExpressionAttributeValues={
+            ":t": (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
+        },
+    )
+    assert run_propose(deps, "run-2")["status"] == status
+
+
+def test_a_stale_claim_cannot_reopen_a_finished_invoice(env):
+    setup, _ = env
+    deps, _ = setup()
+    emailed(deps)
+    F.execute({"invoice_id": "inv1"}, deps)
+    deps.invoices.update_item(
+        Key={"invoice_id": "inv1"},
+        UpdateExpression="SET propose_claimed_at = :t",
+        ExpressionAttributeValues={":t": "2000-01-01T00:00:00+00:00"},
+    )
+    assert run_propose(deps, "run-2")["status"] == "duplicate_run"
+    assert status_of(deps) == "written"
+
+
+def test_invoice_is_read_consistently(env):
+    setup, _ = env
+    deps, _ = setup()
+    real, seen = deps.invoices.get_item, []
+
+    def spy(**kw):
+        seen.append(kw.get("ConsistentRead"))
+        return real(**kw)
+
+    deps.invoices.get_item = spy
+    F.propose({"invoice_id": "inv1"}, deps)
+    assert seen and all(seen)
+
+
+def test_non_ascii_signature_is_refused(env):
+    setup, _ = env
+    deps, _ = setup()
+    approve, _ = emailed(deps)
+    assert post(deps, approve | {"sig": "ñ" * 64})["statusCode"] == 403

@@ -58,7 +58,9 @@ Where a run can stop:
 
 Needs review, failures and timeouts email the alerts topic (the approver's address).
 
-Every step from Propose on appends to a hash-chained audit log in DynamoDB.
+The hash-chained audit log in DynamoDB records these events: `proposed`, `approval_requested`,
+`approved`, `rejected`, `resume_failed`, `approval_expired`, `recheck_failed`, `written` and
+`write_rejected`. A failed step and an approval left unanswered for 7 days are not logged.
 
 ## What code enforces, and what the model decides
 | Enforced in code (the model can't skip it) | Decided by the model (and measured by evals) |
@@ -67,10 +69,11 @@ Every step from Propose on appends to a hash-chained audit log in DynamoDB.
 | Seller tax ID format by country (RFC, EIN) | Which vendor in the books an invoice belongs to |
 | Vendor exists, and its tax ID matches the issuer | Which expense account fits each line |
 | Only expense accounts; the tax line is added by code | Noticing text addressed to an AI in a PDF (tripwire flag) |
+| Line amounts match the invoice line by line; MX or US issuer, known currency | |
 | Duplicate bill check (same UUID, or same date and total) | Whether it is unsure (`needs_review`) |
 | Tools can only read; a person must approve | |
 | One write per invoice, a fresh check of the books first | |
-| Every step from Propose on appended to a hash-chained audit log | |
+| Proposal, decision and write outcome logged in a hash-chained audit log | |
 
 ## Eval results
 All results below are on synthetic invoices made by this repo's generator (three layouts per
@@ -90,6 +93,8 @@ After the M4 prompt change the default scored 100%, 100%, 97.5% and 100% on 2026
 issue date was wrong (see Known limitations). In the 2026-12-07 run the fallback fired 0 times in
 160 invoices, so the gap between Haiku alone (97.5%) and the default (100%) on US scanned is
 run-to-run variation, not the fallback at work (ADR-0008).
+The latest run of the default ([2026-12-21](evals/results/2026-12-21-synthetic.md)) scored 100% on
+all four sets with 0 fallbacks.
 
 | Other evals | Result |
 |---|---|
@@ -153,16 +158,25 @@ needs an eval run before and after.
   The next call then fails until the token is stored again (`scripts/store_qbo_token.sh`).
 - **QuickBooks sandbox only:** nothing here has touched a production company file. QuickBooks masks
   vendor tax IDs, so vendors without one are confirmed by a person once, then remembered.
+- **Re-upload after a failed approval:** an invoice whose approval email failed, or whose approval
+  expired or went unanswered, is skipped if the same file is uploaded again under the same name.
+  Upload it under a new name.
+- **Same file name:** a PDF is skipped when an XML with the same file name is in the inbox.
+- **Two copies at once:** two copies of one invoice under different names, approved within seconds
+  of each other, could both be written.
 - **SES sandbox:** approval email goes only to verified addresses, so a real deployment needs SES
   production access.
 - **Re-upload after a stopped run:** re-uploading an invoice whose earlier run stopped before
-  Propose finished runs Propose again (one more Claude call, about $0.0009).
+  Propose finished runs Propose again (one more Claude call, about $0.0009), once that run's claim
+  is 15 minutes old; an earlier re-upload ends without doing anything.
 - **No invoice number:** the schema has no invoice number, and the bill is written without one. US
-  invoices have no UUID, so their duplicate check is "same vendor, same date, same total" within the
-  vendor's last 50 bills.
-- **CFDI coverage:** the parser reads subtotal, total and transferred taxes. Discounts, withheld
-  taxes, exchange rate and non-income CFDI types (payment, credit note) are not handled; such CFDIs
-  fail the totals rule and go to review.
+  invoices have no UUID, so their duplicate check is "same vendor, same date, same total". The
+  same-UUID check reads the vendor's last 50 bills and the bills on the invoice's date.
+- **CFDI coverage:** only stamped income CFDIs (type I, with a UUID) are processed; credit notes,
+  payment and other types go to review. The parser reads subtotal, total and transferred taxes. A
+  CFDI with a discount or withheld taxes fails the totals rule and goes to review. `TipoCambio` is
+  ignored and does not fail that rule: the bill uses QuickBooks' exchange rate. A credit memo sent
+  as a PDF is not detected.
 - **Approval page:** a public function URL with no rate limit. Every request is signature-checked
   before any data is read.
 - Scope is US and Mexico, one approver, and a single AWS account (dev).

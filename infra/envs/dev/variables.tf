@@ -39,7 +39,7 @@ variable "llm_provider" {
   description = <<-EOT
     Where the Lambda calls Claude: "anthropic" (Claude API, key from SSM) or "bedrock" (IAM role,
     no key). Claude API by default while AWS does not offer Claude 5.x on Bedrock to this
-    account (ADR-0010).
+    account (ADR-0010). Only the Extract Lambda reads this: Propose always uses the Claude API.
   EOT
   type        = string
   default     = "anthropic"

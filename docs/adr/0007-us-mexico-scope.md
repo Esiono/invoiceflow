@@ -4,8 +4,7 @@ Status: Accepted (2026-12-07). Extends ADR-0003, ADR-0004 and ADR-0005.
 
 ## Context
 The first version handled Mexican CFDIs only. The target users (companies buying and selling
-across the US–Mexico border) receive invoices from both countries, and the target employers are
-US companies. The two countries differ in ways that break a Mexico-only design:
+across the US–Mexico border) receive invoices from both countries. The two countries differ in ways that break a Mexico-only design:
 
 | | Mexico | US |
 |---|---|---|
@@ -35,8 +34,8 @@ US companies. The two countries differ in ways that break a Mexico-only design:
 ## Rejected
 - **Mexico only:** smaller market, and misses the cross-border problem the project is about.
 - **Infer country from currency:** wrong for Mexican exporters billing in USD.
-- **Hand-labeling public US invoice datasets:** not our labels, and a tutorial red flag
-  (same reason as ADR-0004).
+- **Hand-labeling public US invoice datasets:** their labels and fields are not this schema's,
+  and the run could not be reproduced by seed (same reason as ADR-0004).
 
 ## Consequences
 - Header fields go from 10 to 11 (`country`), and the Mexican set changed (US buyers added).

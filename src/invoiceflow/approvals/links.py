@@ -30,7 +30,8 @@ def verify(approval_id: str, action: str, signature: str, key: bytes) -> bool:
     """Constant-time comparison, so response timing reveals nothing about the right signature."""
     if action not in ACTIONS or not approval_id or not signature:
         return False
-    return hmac.compare_digest(sign(approval_id, action, key), signature)
+    # Bytes, not str: compare_digest raises TypeError on non-ASCII text.
+    return hmac.compare_digest(sign(approval_id, action, key).encode(), signature.encode())
 
 
 def link(base_url: str, approval_id: str, action: str, key: bytes) -> str:

@@ -9,6 +9,7 @@ it is verified by code instead of going to review.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import date
 from typing import Any
 
 from invoiceflow.agent.books import Account, Bill, Books, Vendor, normalize_tax_id
@@ -89,6 +90,9 @@ class MappedBooks:
 
     def recent_bills(self, vendor_id: str, limit: int = 5) -> list[Bill]:
         return self.books.recent_bills(vendor_id, limit)
+
+    def bills_on(self, vendor_id: str, txn_date: date) -> list[Bill]:
+        return self.books.bills_on(vendor_id, txn_date)
 
     def tax_account(self, country: str) -> Account:
         return self.books.tax_account(country)

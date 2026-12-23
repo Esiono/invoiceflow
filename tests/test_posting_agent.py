@@ -5,6 +5,8 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace as NS
 
+import pytest
+
 from invoiceflow.agent import proposal as P
 from invoiceflow.agent.books import Bill, FakeBooks, Vendor, normalize_name
 from invoiceflow.agent.posting import PostingAgent, run_tool
@@ -260,3 +262,83 @@ def test_a_vendor_named_only_by_legal_suffixes_matches_nothing():
     assert normalize_name("S.A. de C.V.") == ""
     assert [v.id for v in match_vendors(vendors, "Acme")] == ["V2"]
     assert [v.id for v in FakeBooks(vendors=vendors).search_vendors("Acme")] == ["V2"]
+
+
+# ---- the proposed lines and the invoice ----------------------------------------------------
+
+
+def check(amounts, proposed, bills=(), **over):
+    """Invoice lines `amounts`, proposed as `proposed`: the checked result."""
+    items = [
+        LineItem(description=f"item {n}", quantity=Decimal(1), unit_price=a, amount=a)
+        for n, a in enumerate(map(Decimal, amounts))
+    ]
+    total = sum(map(Decimal, amounts))
+    data = dict(line_items=items, subtotal=total, tax_total=Decimal(0), total=total)
+    data.update(over)
+    answer = {
+        "decision": "propose",
+        "vendor_id": "V1",
+        "lines": [
+            {"description": f"item {n}", "amount": a, "account_id": "62"}
+            for n, a in enumerate(proposed)
+        ],
+    }
+    return P.build_proposal(answer, invoice(**data), books(bills))
+
+
+def test_the_invoice_amounts_line_by_line_are_accepted():
+    assert check(["90.00", "10.00"], ["90", "10"]).status == "proposed"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [["10.00", "90.00"], ["1000100.00", "-1000000.00"], ["90.01", "9.99"], ["100.00"]],
+    ids=["swapped", "offsetting_pair", "off_by_a_cent", "merged"],
+)
+def test_amounts_that_only_add_up_go_to_review(proposed):
+    result = check(["90.00", "10.00"], proposed)
+    assert result.status == "needs_review"
+    assert result.issues == ["LINES_DONT_MATCH_INVOICE"]
+
+
+def test_an_invoice_without_line_items_is_checked_by_its_sum():
+    assert check(["100.00"], ["60", "40"], line_items=[]).status == "proposed"
+
+
+@pytest.mark.parametrize(
+    "over,code",
+    [
+        ({"country": "CA"}, "UNSUPPORTED_COUNTRY"),
+        ({"currency": ""}, "UNSUPPORTED_CURRENCY"),
+        ({"currency": "GBP"}, "UNSUPPORTED_CURRENCY"),
+    ],
+    ids=["country_ca", "blank_currency", "unknown_currency"],
+)
+def test_unsupported_country_or_currency_goes_to_review(over, code):
+    result = check(["100.00"], ["100.00"], **over)
+    assert result.status == "needs_review" and result.issues == [code]
+
+
+def test_duplicate_older_than_the_lookback_is_found_by_its_date():
+    old = Bill("B0", "V1", date(2026, 12, 1), Decimal("100.00"), "MXN", "62")
+    newer = [
+        Bill(f"N{n}", "V1", date(2027, 1, 1), Decimal("5"), "MXN", "62")
+        for n in range(P.DUPLICATE_LOOKBACK)
+    ]
+    result = check(["100.00"], ["100.00"], bills=[old, *newer])
+    assert P.POSSIBLE_DUPLICATE in result.issues
+
+
+@pytest.mark.parametrize(
+    "over,code",
+    [
+        ({"subtotal": Decimal("100.02"), "line_items": []}, P.LINES_DONT_MATCH_SUBTOTAL),
+        ({"total": Decimal("100.02")}, P.TOTAL_MISMATCH),
+    ],
+    ids=["subtotal", "total"],
+)
+def test_money_checks_tolerate_one_cent_and_no_more(over, code):
+    assert code in check(["100.00"], ["100.00"], **over).issues
+    one_cent = {k: Decimal("100.01") if k != "line_items" else v for k, v in over.items()}
+    assert check(["100.00"], ["100.00"], **one_cent).status == "proposed"
