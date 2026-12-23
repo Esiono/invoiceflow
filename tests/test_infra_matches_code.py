@@ -55,3 +55,30 @@ def test_workflow_approval_wait_matches_the_code():
 
     workflow = (Path(__file__).parents[1] / "infra" / "envs" / "dev" / "workflow.tf").read_text()
     assert f"TimeoutSeconds = {approval_flow.APPROVAL_WAIT_SECONDS}" in workflow
+
+
+def _tf(name: str) -> str:
+    return (Path(__file__).parents[1] / "infra" / "envs" / "dev" / name).read_text()
+
+
+def _block(text: str, start: str, end: str) -> str:
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+
+def test_an_unrecognized_proposal_status_goes_to_a_person():
+    route = _block(_tf("workflow.tf"), "RouteProposal = {", "AskApproval = {")
+    assert re.findall(r'Default\s*=\s*"(\w+)"', route) == ["NeedsReview"]
+
+
+def test_a_rejected_bill_is_never_executed():
+    ask = _block(_tf("workflow.tf"), "AskApproval = {", "Execute = {")
+    assert re.findall(r'\["Rejected"\][^}]*Next = "(\w+)"', ask) == ["Rejected"]
+
+
+def test_only_execute_can_write_the_vendor_map():
+    statement = _block(_tf("approval.tf"), 'sid       = "VendorMap"', "resources")
+    assert statement.strip() == (
+        'actions   = each.key == "execute" '
+        '? ["dynamodb:GetItem", "dynamodb:Scan", "dynamodb:PutItem"] '
+        ': ["dynamodb:GetItem", "dynamodb:Scan"]'
+    )

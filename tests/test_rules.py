@@ -124,3 +124,8 @@ def test_unsupported_country_is_flagged_but_not_critical():
     issues = validate(make(country="CA"))
     assert "COUNTRY_UNSUPPORTED" in {i.code for i in issues}
     assert not has_critical(issues)
+
+
+def test_line_items_that_do_not_add_up_are_critical():
+    issues = validate(make(subtotal=Decimal("900.00"), total=Decimal("980.00")))
+    assert [(i.code, i.critical) for i in issues] == [("ITEMS_SUM_MISMATCH", True)]
