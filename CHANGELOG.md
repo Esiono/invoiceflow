@@ -61,17 +61,23 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   policy update on the next `terraform apply`.
 
 ### Docs accuracy
+- Setup guide: 7 bootstrap resources, multicurrency before the QuickBooks scripts, and the two
+  confirmation emails after the first apply.
+- The Bedrock switch is documented as covering extraction only.
+- The logged audit events are named, three known limitations are added, and the 2026-12-21 eval run
+  is recorded as the latest.
 - README badges: the real CI badge and the latest release replace the hand-written release and
   test-count badges; "Run it" states no test count.
 - README AWS cost row is labelled an estimate from list prices (not measured); ADR-0009 notes the
-  M6 workflow costs more than the M3 estimate. The $0.0016 headline is unchanged.
+  M6 workflow costs more than the M3 estimate. The cost heading keeps $0.0016 and now says the AWS
+  part is estimated.
 - Sonnet 5.5 cost per invoice is $0.00984 (1.575054 / 160 in the 2026-12-07 saved results); the earlier figure was rounded up.
 - M6 walkthrough: audit events hold status, issue codes, model, prompt version, IDs and fault
   codes (not amounts); `recheck_failed` is in the event list. README Known limitations says what
   the audit chain cannot detect. `docs/architecture.md` milestones table has no target dates.
   `extract.py` docstring says the handler sets `failed`. `deploy_dev.sh` no longer quotes a resource count.
 - `docs/setup.md` (#17): the setup steps in dependency order (install, AWS login, bootstrap, secrets, QuickBooks sandbox, deploy, try it), taken from the script headers; the README's "Run it" links to it.
-- README: Security says which roles can `kms:Encrypt` (Propose and Execute only; the other M6 roles only decrypt), and the cost heading says the AWS part is estimated.
+- README: Security says which roles can `kms:Encrypt` (Propose and Execute only; the other M6 roles only decrypt).
 - Quoted text in the README, M2, M4, ADR-0011 and ADR-0013 now matches the code (approval email, attack texts, prompt rule, already-decided page).
 - README: "Why it exists" is now "The problem" (who has it, an example, how it works); Known
   limitations lists re-upload after a stopped run.

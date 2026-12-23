@@ -19,7 +19,7 @@ bill to the QuickBooks sandbox once. See the diagram in the [README](../../../RE
 
 Totals: 5 Lambdas (extract, propose, request-approval, approval-web, execute), 4 DynamoDB tables
 (invoices, approvals, audit, vendor-map), 7 IAM roles (the 5 Lambdas, Step Functions, EventBridge).
-**Alerts:** after the first apply, AWS emails a confirmation link to the approver address once. Click it, or no alert is delivered. Messages hold the invoice ID, the state name and the execution ID, never invoice data (ADR-0011).
+**Alerts:** after the first apply, AWS emails a confirmation link to the approver address once. Click it, or no alert is delivered. The needs-review message holds the invoice ID, the state name and the execution ID; the CloudWatch alarm messages hold no IDs. Neither holds invoice data (ADR-0011).
 
 Secrets are never created here: the Claude API key, the approval HMAC key and the QuickBooks
 credentials are SSM SecureStrings made by `scripts/store_*.sh`.

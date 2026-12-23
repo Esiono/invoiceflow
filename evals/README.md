@@ -38,7 +38,12 @@ The regex baseline was written for these exact layouts, so 100% on US text PDFs 
 case, not proof it generalizes: any new supplier layout needs new patterns. It reads no scans
 and attempts no line items.
 
-## Latest paid results (2026-12-10, Claude API, 40 docs per set)
+## Latest paid results (2026-12-21, Claude API, 40 docs per set)
+The shipped default after the malformed-tax-ID rule became critical: 100% of documents with every
+header field correct and 100% line items on all four sets, with no fallbacks used. Cost per document:
+$0.00055 to $0.00060 (`results/2026-12-21-*`).
+
+## Earlier paid results (2026-12-10, Claude API, 40 docs per set)
 The shipped default (Haiku 5.5, Sonnet 5.5 fallback) with the current extraction prompt:
 
 | All header fields correct | MX text | MX scanned | US text | US scanned |
