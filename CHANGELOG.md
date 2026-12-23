@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 ## [Unreleased]
 
 ### Fixed
+- Approval page: a written bill is no longer reported as expired or rejected. When Step Functions
+  says the task is gone, or on a reject, the invoice changes only if it still waits for that
+  approval; expiry also needs an approval at least 7 days old. A non-ASCII signature gets 403, not
+  a server error.
+- Propose: two runs of the same upload no longer send two emails. The first claims the invoice;
+  another run may take over a claim older than 15 minutes.
 - CFDI: only a stamped income CFDI (type I with a UUID) is extracted. Other or missing types go to
   `needs_review` with `unsupported_cfdi_type`, an unstamped one with `cfdi_not_stamped`, and XML
   with a DTD or entities with `invalid_xml`. A credit note used to become a bill to pay.

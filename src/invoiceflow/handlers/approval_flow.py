@@ -1,13 +1,16 @@
 """M6: propose -> ask a person -> write once (ADR-0013). Four Lambda entry points.
 
 The workflow (Step Functions) runs them in order:
-  1. propose          agent drafts a bill from the extracted invoice; code checks it
+  1. propose          claims the invoice for this run, so a second run of the same upload
+                      ends here; agent drafts a bill; code checks it
   2. request_approval runs as a callback task: stores the task token, emails Approve/Reject links,
                       and the workflow waits (up to 7 days)
   3. approval_web     the link's page (GET shows the bill) and button (POST decides); records the
                       decision in the audit log, then resumes the workflow with SendTaskSuccess /
-                      SendTaskFailure. If the run is gone (timed out), the approval is "expired";
-                      if Step Functions fails for another reason, the approval is pending again
+                      SendTaskFailure. If the run is gone, the invoice is marked expired only
+                      when this approval is over 7 days old and still the invoice's current,
+                      undecided one; if Step Functions fails for another reason, the approval
+                      is pending again
   4. execute          re-checks against live books, records the vendor map, marks the invoice
                       "writing" and saves the checked proposal, then writes the bill once
                       (a retry in "writing" skips the re-check and repeats that write)
@@ -25,8 +28,9 @@ import logging
 import os
 import time
 import urllib.parse
+import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -44,6 +48,10 @@ log = logging.getLogger()
 log.setLevel(logging.INFO)
 
 APPROVAL_TTL_SECONDS = 8 * 24 * 3600  # the workflow waits 7 days; the record lives one more
+APPROVAL_WAIT_SECONDS = 7 * 24 * 3600  # AskApproval's TimeoutSeconds in workflow.tf
+# A Propose claim older than this is from a run that stopped (the Lambda's timeout is shorter),
+# so a new upload of the same file may take it over.
+STALE_PROPOSE_CLAIM = timedelta(minutes=15)
 # Step Functions errors meaning the run is no longer waiting for this token: retrying can't help.
 RUN_GONE = {"TaskTimedOut", "TaskDoesNotExist", "InvalidToken"}
 
@@ -76,7 +84,7 @@ def _now() -> str:
 
 
 def _load(deps: Deps, invoice_id: str) -> dict[str, Any]:
-    item = deps.invoices.get_item(Key={"invoice_id": invoice_id}).get("Item")
+    item = deps.invoices.get_item(Key={"invoice_id": invoice_id}, ConsistentRead=True).get("Item")
     if not item:
         raise ProcessingError("InvoiceNotFound")
     return item
@@ -91,6 +99,51 @@ def _set(deps: Deps, invoice_id: str, fields: dict[str, Any]) -> None:
         ExpressionAttributeNames=names,
         ExpressionAttributeValues=values,
     )
+
+
+def _claim_proposal(deps: Deps, invoice_id: str, run_id: str) -> bool:
+    """Conditional write: one run proposes per invoice. The same run may claim again (a retry or
+    a redrive); another run only while the invoice is still unproposed and the claim is stale."""
+    now = datetime.now(UTC)
+    try:
+        deps.invoices.update_item(
+            Key={"invoice_id": invoice_id},
+            UpdateExpression="SET propose_run = :r, propose_claimed_at = :now",
+            ConditionExpression=(
+                "propose_run = :r OR (#s = :extracted AND "
+                "(attribute_not_exists(propose_run) OR propose_claimed_at < :stale))"
+            ),
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":r": run_id,
+                ":now": now.isoformat(),
+                ":extracted": "extracted",
+                ":stale": (now - STALE_PROPOSE_CLAIM).isoformat(),
+            },
+        )
+    except deps.invoices.meta.client.exceptions.ConditionalCheckFailedException:
+        return False
+    return True
+
+
+def _set_if_current(deps: Deps, invoice_id: str, approval_id: str, status: str) -> bool:
+    """Set the status only while the invoice still waits for this very approval."""
+    try:
+        deps.invoices.update_item(
+            Key={"invoice_id": invoice_id},
+            UpdateExpression="SET #s = :s, updated_at = :t",
+            ConditionExpression="#s = :waiting AND approval_id = :a",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":s": status,
+                ":t": _now(),
+                ":waiting": "awaiting_approval",
+                ":a": approval_id,
+            },
+        )
+    except deps.invoices.meta.client.exceptions.ConditionalCheckFailedException:
+        return False
+    return True
 
 
 def _proposal_from(item: dict[str, Any]) -> Proposal:
@@ -142,6 +195,10 @@ def propose(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     def run() -> dict[str, Any]:
         item = _load(deps, iid)
         invoice = Invoice.model_validate_json(item["invoice"])
+        # A run started before the workflow sent its ID gets one of its own.
+        run_id = event.get("execution_id") or f"unknown-{uuid.uuid4()}"
+        if not _claim_proposal(deps, iid, run_id):
+            return {"invoice_id": iid, "status": "duplicate_run", "issues": []}
         _refresh_books(deps)
         p = deps.agent.propose(invoice)
         # A clean proposal, or one whose only problem is an unconfirmed vendor, goes to a person.
@@ -230,6 +287,8 @@ def request_approval(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
         )
         approve = link(deps.approval_url, aid, "approve", deps.hmac_key)
         reject = link(deps.approval_url, aid, "reject", deps.hmac_key)
+        # Before the email leaves: a click is only recorded for the invoice's current approval.
+        _set(deps, iid, {"approval_id": aid, "updated_at": _now()})
         deps.ses.send_email(
             FromEmailAddress=deps.approver_email,
             Destination={"ToAddresses": [deps.approver_email]},
@@ -242,7 +301,6 @@ def request_approval(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
                 }
             },
         )
-        _set(deps, iid, {"approval_id": aid, "updated_at": _now()})
         deps.audit.append(iid, "approval_requested", {"approval_id": aid})
         return {"invoice_id": iid, "approval_id": aid}
 
@@ -290,7 +348,7 @@ def approval_web(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
     if not approval:
         return _page(404, "Not found", "<p>This approval no longer exists.</p>")
     if approval["state"] == "expired":
-        return _page(410, "Approval expired", "<p>This approval expired; nothing was written.</p>")
+        return _expired_page()
     if approval["state"] != "pending":
         return _page(200, "Already decided", f"<p>This bill was already {approval['state']}.</p>")
     iid = approval["invoice_id"]
@@ -346,16 +404,8 @@ def approval_web(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
             )
     except Exception as exc:
         code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
-        if code in RUN_GONE:  # the run stopped waiting (7-day timeout): nothing can resume it
-            _set_approval(deps, aid, decided, "expired")
-            _set(deps, iid, {"status": "approval_expired", "updated_at": _now()})
-            deps.audit.append(iid, "approval_expired", {"approval_id": aid, "error": code})
-            return _page(
-                410,
-                "Approval expired",
-                "<p>This approval expired: the workflow stopped waiting for a decision after 7 "
-                "days. Nothing was approved or written.</p>",
-            )
+        if code in RUN_GONE:  # timed out, stopped, or this decision was already accepted
+            return _run_gone(deps, iid, aid, approval, decided, code)
         # Anything else may pass: put the approval back so the same link works again.
         log.error(
             json.dumps(
@@ -372,9 +422,46 @@ def approval_web(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
             "<p>The decision could not be passed on. Nothing changed; press the button again "
             "in a minute.</p>",
         )
-    if decided == "rejected":
-        _set(deps, iid, {"status": "rejected", "updated_at": _now()})
+    if decided == "rejected" and not _set_if_current(deps, iid, aid, "rejected"):
+        return _processed_page(_load(deps, iid)["status"])
     return _page(200, f"Bill {decided}", f"<p>Done. The bill was {decided}.</p>")
+
+
+def _expired_page() -> dict[str, Any]:
+    return _page(
+        410,
+        "Approval expired",
+        "<p>This approval is more than 7 days old and the workflow is no longer waiting for "
+        "this decision; check the invoice status.</p>",
+    )
+
+
+def _processed_page(status: str) -> dict[str, Any]:
+    if status == "awaiting_approval":  # Execute may be about to start
+        text = "The workflow is no longer waiting for this decision; check the invoice status."
+    else:
+        text = f"This decision was already processed; the invoice status is {status}."
+    return _page(200, "Check the invoice status", f"<p>{html.escape(text)}</p>")
+
+
+def _run_gone(
+    deps: Deps, iid: str, aid: str, approval: dict[str, Any], decided: str, code: str
+) -> dict[str, Any]:
+    """Step Functions no longer waits for this token. That can also mean it accepted this very
+    decision and the answer was lost, so the invoice is expired only if it provably wasn't."""
+    age = datetime.now(UTC) - datetime.fromisoformat(approval["created_at"])
+    # A younger approval can't have timed out: leave the invoice alone.
+    if age.total_seconds() >= APPROVAL_WAIT_SECONDS and _set_if_current(
+        deps, iid, aid, "approval_expired"
+    ):
+        _set_approval(deps, aid, decided, "expired")
+        deps.audit.append(iid, "approval_expired", {"approval_id": aid, "error": code})
+        return _expired_page()
+    status = _load(deps, iid)["status"]
+    log.info(
+        json.dumps({"step": "approval_web", "invoice_id": iid, "error": code, "status": status})
+    )
+    return _processed_page(status)
 
 
 def _set_approval(deps: Deps, aid: str, expected: str, state: str) -> None:

@@ -42,3 +42,16 @@ def test_workflow_error_names_match_the_code():
     # The approval page rejects with error "Rejected"; the workflow must catch that name.
     assert 'ErrorEquals = ["Rejected"]' in workflow
     assert 'error="Rejected"' in Path(approval_flow.__file__).read_text()
+
+
+def test_workflow_sends_the_run_id_to_propose_and_ends_a_duplicate_run():
+    workflow = (Path(__file__).parents[1] / "infra" / "envs" / "dev" / "workflow.tf").read_text()
+    assert '"execution_id.$" = "$$.Execution.Id"' in workflow
+    assert 'StringEquals = "duplicate_run", Next = "Done"' in workflow
+
+
+def test_workflow_approval_wait_matches_the_code():
+    from invoiceflow.handlers import approval_flow
+
+    workflow = (Path(__file__).parents[1] / "infra" / "envs" / "dev" / "workflow.tf").read_text()
+    assert f"TimeoutSeconds = {approval_flow.APPROVAL_WAIT_SECONDS}" in workflow

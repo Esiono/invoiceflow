@@ -22,6 +22,17 @@ twice.
   log before the run resumes; if Step Functions fails for another reason, the approval goes back
   to pending (`resume_failed` in the log) and the same link works again.
 
+- *Amended 2026-12-21.* Step Functions says "task gone" also when it already accepted the
+  decision and the answer was lost. So the invoice is marked `approval_expired` only if it is
+  still `awaiting_approval` with this `approval_id` (one conditional update), and only for an
+  approval at least 7 days old. Otherwise the page asks to check the invoice status and the
+  invoice is left alone. A reject marks it `rejected` under the same condition. The cost: a run
+  stopped by hand, or a reject whose answer was lost, stays `awaiting_approval`.
+- *Amended 2026-12-21.* Two upload events for one file could both reach Propose and send two
+  emails. Propose now claims the invoice with the run's execution ID. The same run may claim
+  again (retry, redrive); another run may take over after 15 minutes, while the invoice is still
+  `extracted`. A run that loses the claim ends in `Done`.
+
 ### 2. The email links carry an ID and a signature, never the task token
 - Link: `.../approval?id=<approval id>&action=approve&sig=<HMAC>`. The HMAC key lives in SSM.
 - The task token can resume the run; it shouldn't sit in an inbox, mail logs or browser history.
