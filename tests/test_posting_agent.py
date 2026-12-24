@@ -342,3 +342,65 @@ def test_money_checks_tolerate_one_cent_and_no_more(over, code):
     assert code in check(["100.00"], ["100.00"], **over).issues
     one_cent = {k: Decimal("100.01") if k != "line_items" else v for k, v in over.items()}
     assert check(["100.00"], ["100.00"], **one_cent).status == "proposed"
+
+
+def test_the_bill_line_carries_the_invoice_description_not_the_model_wording():
+    inv = invoice()
+    lines = [
+        {"description": "Office chairs", "amount": str(i.amount), "account_id": "62"}
+        for i in inv.line_items
+    ]
+    answer = {"decision": "propose", "vendor_id": "V1", "lines": lines}
+    result = P.build_proposal(answer, inv, books())
+    assert result.status == "proposed", result.issues
+    assert result.lines[0].description == inv.line_items[0].description
+
+
+def test_a_long_invoice_description_is_capped():
+    item = LineItem(description="x" * 300, quantity=1, unit_price=1000, amount=1000)
+    inv = invoice(line_items=[item])
+    answer = {
+        "decision": "propose",
+        "vendor_id": "V1",
+        "lines": [{"description": "y", "amount": "1000.00", "account_id": "62"}],
+    }
+    assert P.build_proposal(answer, inv, books()).lines[0].description == "x" * 200
+
+
+@pytest.mark.parametrize("answer", ["100.00", "99.999999"])
+def test_six_decimal_amounts_are_compared_and_written_in_cents(answer):
+    result = check(["99.999999"], [answer], subtotal=Decimal("100.00"), total=Decimal("100.00"))
+    assert result.status == "proposed", result.issues
+    assert result.lines[0].amount == Decimal("100.00")
+
+
+def test_rounding_drift_over_many_lines_goes_to_the_largest_line():
+    amounts = ["33.333333"] * 10
+    total = Decimal("333.33")
+    result = check(amounts, amounts, subtotal=total, total=total)
+    assert result.status == "proposed", result.issues
+    assert result.total == total
+    assert sorted(line.amount for line in result.lines)[-1] == Decimal("33.36")
+
+
+def test_two_decimal_lines_are_never_adjusted():
+    total = Decimal("20.01")
+    result = check(["10.00", "10.00"], ["10.00", "10.00"], subtotal=total, total=total)
+    assert [line.amount for line in result.lines] == [Decimal("10.00")] * 2
+
+
+def test_the_tax_line_is_rounded_to_cents():
+    result = check(
+        ["100.00"],
+        ["100.00"],
+        tax_total=Decimal("16.004999"),
+        total=Decimal("116.004999"),
+    )
+    assert result.status == "proposed", result.issues
+    assert str(result.lines[-1].amount) == "16.00"
+
+
+def test_duplicate_one_cent_away_is_caught():
+    old = Bill("B0", "V1", date(2026, 12, 1), Decimal("100.01"), "MXN", "62")
+    result = check(["100.00"], ["100.00"], bills=[old], uuid=None)
+    assert P.POSSIBLE_DUPLICATE in result.issues
