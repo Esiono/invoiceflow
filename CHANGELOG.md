@@ -6,11 +6,6 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 
 ## [Unreleased]
 
-### Changed
-- README rewritten as a short front page. The step and stop tables, security notes and the full
-  list of known limitations now live in `docs/architecture.md`; the cost table and paid eval
-  commands in `evals/README.md`.
-
 ### Tests
 - Cover the workflow routes, the money tolerances, stale extraction claims and the vendor-map
   permissions.
@@ -68,6 +63,9 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   account ID); the demo scripts open the Step Functions list, not a URL with the state machine ARN.
 
 ### Changed
+- README rewritten as a short front page. The step and stop tables, security notes and the full
+  list of known limitations now live in `docs/architecture.md`; the cost table and paid eval
+  commands in `evals/README.md`.
 - Validation (#16): a malformed issuer tax ID (RFC for Mexico, EIN for the US) is now a critical
   issue: the invoice goes to review instead of on to the agent, and the critical result triggers
   the one Sonnet retry, so it costs one Sonnet call (ADR-0005). The receiver tax ID stays
