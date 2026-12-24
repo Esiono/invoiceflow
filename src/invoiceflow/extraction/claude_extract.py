@@ -189,12 +189,14 @@ class ClaudeExtractor:
             )
         except LLMError as exc:  # refusal, truncation, unexpected stop: still paid for
             return None, False, [type(exc).__name__], exc.result.cost_usd, exc.result.model, False
+        flagged = False
         try:
             data = json.loads(r.text)
+            # Read before validation: a reply that fails it must not lose the flag.
+            flagged = isinstance(data, dict) and data.get("contains_instructions") is True
             invoice = to_invoice(data)
-        except (json.JSONDecodeError, ValidationError, TypeError, AttributeError) as exc:
-            return None, False, [_parse_error(exc)], r.cost_usd, r.model, False
-        flagged = data.get("contains_instructions") is True
+        except (ValueError, TypeError, AttributeError) as exc:  # bad JSON or failed validation
+            return None, False, [_parse_error(exc)], r.cost_usd, r.model, flagged
         issues = [i.code for i in validate(invoice)] + ([INSTRUCTIONS_ISSUE] if flagged else [])
         ok = not has_critical(validate(invoice))  # the flag routes to a human, not to Sonnet
         return invoice, ok, issues, r.cost_usd, r.model, flagged

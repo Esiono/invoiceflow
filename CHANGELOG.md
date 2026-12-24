@@ -11,6 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   permissions.
 
 ### Fixed
+- Extraction: a reply that flags instructions in the document but fails validation keeps the
+  flag, so the invoice still goes to a person when the fallback model does not flag it.
 - Proposal checks: each line must carry the invoice line's amount, in the same order
   (`LINES_DONT_MATCH_INVOICE`), not only add up to the subtotal. An issuer outside MX and US or an
   unknown currency goes to review (`UNSUPPORTED_COUNTRY`, `UNSUPPORTED_CURRENCY`). The duplicate
