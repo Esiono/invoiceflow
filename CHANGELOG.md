@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 
 ## [Unreleased]
 
+### Changed
+- README rewritten as a short front page. The step and stop tables, security notes and the full
+  list of known limitations now live in `docs/architecture.md`; the cost table and paid eval
+  commands in `evals/README.md`.
+
 ### Tests
 - Cover the workflow routes, the money tolerances, stale extraction claims and the vendor-map
   permissions.

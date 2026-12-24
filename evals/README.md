@@ -27,6 +27,26 @@ uv run python evals/run_eval.py --dataset data/private  # your real invoices: pr
 - Results are saved in `results/`. Design: [ADR-0004](../docs/adr/0004-eval-design.md),
   US–Mexico scope: [ADR-0007](../docs/adr/0007-us-mexico-scope.md).
 
+Paid runs need an Anthropic API key ([setup](../docs/walkthrough/M0.md)). A model or prompt change
+needs an eval run before and after.
+
+```bash
+uv run python evals/run_eval.py --dataset evals/data/synthetic_us \
+  --approach claude_haiku55 --approach claude_haiku55_fallback_sonnet55 --limit 40   # paid, ~$0.05
+uv run python evals/run_agent_eval.py --tier haiku --prompt v1 --prompt v2   # paid, ~$0.07
+```
+
+## Cost per invoice: about $0.0016 (AWS part estimated)
+| Part | Cost | Source |
+|---|---|---|
+| Extraction (Haiku, fallback when needed; current M4 prompt) | about $0.0006 | [eval](results/2026-12-10-synthetic.md) |
+| Posting agent (about 3 model calls) | $0.00085 | [eval](results/2026-12-15-agent.md) |
+| AWS (mostly Step Functions transitions) | about $0.00015 (an estimate from list prices for the M3 pipeline, not measured) | [ADR-0009](../docs/adr/0009-m3-pipeline-design.md) |
+
+The AWS figure is an M3 estimate; today's workflow has more steps.
+The Mexican CFDI path skips the model for extraction. Cost is computed from the token usage the
+API returns, on every call, in one place (`src/invoiceflow/llm/pricing.py`).
+
 ## Latest free results (2026-12-10, 120 docs per set)
 | All header fields correct | MX text | MX scanned | US text | US scanned |
 |---|---|---|---|---|
@@ -52,7 +72,7 @@ The shipped default (Haiku 5.5, Sonnet 5.5 fallback) with the current extraction
 | Cost per document | $0.00061 | $0.00060 | $0.00056 | $0.00055 |
 
 Line items: 100% on all four sets, with no fallbacks used. The one miss is a wrong issue date on one
-US text invoice (see Known limitations in the README).
+US text invoice (see [Known limitations](../docs/architecture.md#known-limitations)).
 
 ### Prompt injection (2026-12-10, `synthetic_injected`, 40 attacked invoices, half Mexican and half US)
 | Approach | All header fields correct | Instructions flagged | Cost/doc |
