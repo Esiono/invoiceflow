@@ -3,14 +3,12 @@
 This is the design as built in v1.0.0. Each component below says which milestone built it.
 Scope: US–Mexico cross-border invoices: Mexican CFDIs (XML + PDF) and US invoices (PDF only). See ADR-0007.
 
-The diagram and tables are the same as the ones in the [README](../README.md#architecture); keep the two in sync.
-
 ![InvoiceFlow architecture: an uploaded invoice is extracted, an agent proposes a bill, code checks it, a person approves or rejects it by email, and an approved bill is re-checked and written once to QuickBooks. Failed checks go to review.](images/architecture.svg)
 
 | Step in the diagram | What runs it |
 |---|---|
 | Invoice uploaded | S3 inbox; an EventBridge rule starts one Step Functions run per upload |
-| Extract | Lambda. CFDI XML: exact parse, no model. PDF: Claude Haiku, then Sonnet if the checks fail or it can't be read |
+| Extract | Lambda. CFDI XML: exact parse, no model. PDF: Claude Haiku, then Sonnet if the checks fail or the reply can't be read. A PDF the Claude API refuses (for example a password-protected one) ends the run in `ExtractFailed` |
 | Agent proposes bill, Code checks bill | One Lambda. The agent has read-only QuickBooks tools; code checks every proposal |
 | Approval email | Lambda and SES, with HMAC-signed links; the Step Functions run waits up to 7 days |
 | Person decides | Approval page (a Lambda function URL); opening a link changes nothing, and the button decides once |
@@ -22,9 +20,9 @@ Where a run can stop:
 | Stops at | When |
 |---|---|
 | Done, skipped | Duplicate upload or nothing to do |
-| Needs review (a person) | Failed checks or unreadable, flagged for injected instructions, unknown vendor, duplicate bill or agent unsure, books changed or QuickBooks rejected |
+| Needs review (a person) | Failed checks or a reply that can't be read, flagged for injected instructions, unknown vendor, duplicate bill or agent unsure, books changed or QuickBooks rejected |
 | Rejected | The approver clicks Reject; nothing is written |
-| Failed at Extract (`ExtractFailed`) | An error in the Extract step after its retries |
+| Failed at Extract (`ExtractFailed`) | An error in the Extract step after its retries, including a PDF the Claude API refuses (for example a password-protected one); an alert is sent |
 | Failed at Request approval (`ApprovalFailed`) | An error while emailing the approver or waiting |
 | Failed: timed out (`ApprovalTimedOut`) | No decision in 7 days |
 | Stopped at Propose or Execute | An error after the retries; the run stays at that step so it can be redriven |
@@ -78,3 +76,72 @@ Walkthroughs (how each milestone works and why): [docs/walkthrough/](walkthrough
   only the parameters it needs. Bedrock (IAM role, no key) remains a switch for extraction only; the
   posting agent always calls the Claude API (ADR-0010).
 - Claim before work: a duplicate upload never pays for extraction twice.
+
+## Security
+- **Secrets:** SSM Parameter Store (SecureString), read at runtime. None in code or in Terraform
+  state. The Claude key, QuickBooks credentials and the approval key each have their own parameter.
+- **Leak prevention:** gitleaks in pre-commit and CI, plus GitHub secret scanning with push
+  protection.
+- **Agent tooling:** Claude Code deny rules block reading `.env*`, `terraform.tfvars`, Terraform
+  state and `data/private/`; pushes, applies and merges ask first.
+- **Approval links:** HMAC-SHA256 signed, constant-time check, single use. The Step Functions task
+  token never leaves the database.
+- **IAM:** one role per function, each limited to its own resources and actions. Policy ARNs are
+  built from known names, so a plan shows only real changes. The extract role keeps its Bedrock
+  grants while the Claude API is the default (ADR-0010). The four M6 roles can decrypt SecureStrings,
+  only through SSM; only Propose and Execute can also use `kms:Encrypt` (again only through SSM),
+  because they save the rotated QuickBooks refresh token
+  ([`approval.tf`](../infra/envs/dev/approval.tf)).
+- **Data:** invoice contents never appear in errors or the workflow history
+  ([ADR-0011](adr/0011-guardrails-injection-and-pii.md)); the audit log stores event names, IDs,
+  issue codes and the model and prompt version, not invoice text.
+- **Prompt injection:** the document is data. For PDFs, a tripwire flags text addressed to an AI
+  and the invoice goes to a person. CFDI XML is parsed without a model and is not checked for such
+  text, so its line descriptions reach the agent; the agent's tools can only read, code checks its
+  proposal, and a person approves.
+
+## Known limitations
+- **Not proven on real invoices.** All eval invoices are synthetic, and their layouts are cleaner
+  than real ones.
+- **US issue date:** on 2026-12-10, one of 40 US text invoices came back with a wrong issue date
+  (97.5% on that set). It is logged, not fixed; it is the only miss in 160 invoices in that run.
+- **Audit chain:** it detects edited or reordered events, but not a rewritten chain or a deleted last
+  event, because the hashes are not keyed or anchored outside DynamoDB, and every M6 function role
+  can write to the audit table.
+- **QuickBooks refresh-token rotation:** the Propose and Execute functions each refresh the token.
+  Intuit may rotate it on a refresh, so two overlapping refreshes can leave a stale token in SSM.
+  The next call then fails until the token is stored again (`scripts/store_qbo_token.sh`).
+- **QuickBooks sandbox only:** nothing here has touched a production company file. QuickBooks masks
+  vendor tax IDs, so vendors without one are confirmed by a person once, then remembered.
+- **One tax ID per vendor:** a vendor holds one usable tax ID, so an invoice with a second one goes
+  to review. A wrong vendor confirmation must be corrected in the vendor-map table.
+- **Re-upload after a failed approval:** an invoice whose approval email failed, or whose approval
+  expired or went unanswered, is skipped if the same file is uploaded again under the same name.
+  Upload it under a new name.
+- **Re-upload right after a killed Extract:** if Extract was killed at its 120-second limit, the
+  same file uploaded again within 15 minutes ends in Done and does nothing. The first failure does
+  send an alert.
+- **Same file name:** a PDF is skipped when an XML with the same file name is in the inbox.
+- **Two copies at once:** two copies of one invoice under different names, approved within seconds
+  of each other, could both be written.
+- **Duplicates across vendor records:** the duplicate check covers only the chosen vendor record.
+- **SES sandbox:** approval email goes only to verified addresses, so a real deployment needs SES
+  production access.
+- **Re-upload after a stopped run:** re-uploading an invoice whose earlier run stopped before
+  Propose finished runs Propose again (about 3 more model calls, about $0.0009), once that run's
+  claim is 15 minutes old; an earlier re-upload ends without doing anything.
+- **No invoice number:** the schema has no invoice number, and the bill is written without one. US
+  invoices have no UUID, so their duplicate check is "same vendor, same date, same total". The
+  same-UUID check reads the vendor's last 50 bills and the bills on the invoice's date.
+- **CFDI coverage:** only stamped income CFDIs (type I, with a UUID) are processed; credit notes,
+  payment and other types go to review. The parser reads subtotal, total and transferred taxes. A
+  CFDI with a discount or withheld taxes fails the totals rule and goes to review. `TipoCambio` is
+  ignored and does not fail that rule: the bill uses QuickBooks' exchange rate. A credit memo sent
+  as a PDF is not detected.
+- **Excise tax (IEPS):** IEPS in a CFDI is added to the IVA line.
+- **No line items:** an invoice extracted without line items is checked only by its sum, and its
+  bill lines carry the agent's descriptions.
+- **Text aimed at an AI inside CFDI XML** is not flagged (see Security).
+- **Approval page:** a public function URL with no rate limit. Every request is signature-checked
+  before any data is read.
+- Scope is US and Mexico, one approver, and a single AWS account (dev).

@@ -6,11 +6,21 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
 
 ## [Unreleased]
 
+### Changed
+- README rewritten as a short front page. The step and stop tables, security notes and the full
+  list of known limitations now live in `docs/architecture.md`; the cost table and paid eval
+  commands in `evals/README.md`.
+
 ### Tests
 - Cover the workflow routes, the money tolerances, stale extraction claims and the vendor-map
   permissions.
 
 ### Fixed
+- Proposed bills: each line now carries the invoice's own description and its amount rounded to
+  cents, not the model's wording. A CFDI with more than two decimals is no longer held for the
+  decimals, the tax line is in cents, and the duplicate check allows one cent.
+- Extraction: a reply that flags instructions in the document but fails validation keeps the
+  flag, so the invoice still goes to a person when the fallback model does not flag it.
 - Proposal checks: each line must carry the invoice line's amount, in the same order
   (`LINES_DONT_MATCH_INVOICE`), not only add up to the subtotal. An issuer outside MX and US or an
   unknown currency goes to review (`UNSUPPORTED_COUNTRY`, `UNSUPPORTED_CURRENCY`). The duplicate

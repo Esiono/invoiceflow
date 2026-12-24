@@ -37,12 +37,18 @@ a real payable.
 | Vendor's stored tax ID = invoice issuer's tax ID | Right-looking name, wrong company |
 | Every line's account is an expense account | Invented accounts; tax or asset accounts |
 | Lines add up to the subtotal; lines + tax = total | A wrong subtotal or total |
-| Each line has the invoice line's amount, in the same order (when the invoice has lines) | Dropped, moved or offsetting amounts |
+| Each line has the invoice line's amount, compared in cents, in the same order (when the invoice has lines) | Dropped, moved or offsetting amounts |
 | The issuer's country is MX or US, and the currency is a known one | Invoices outside the scope |
-| No earlier bill with the same CFDI UUID, or same date and total | Paying twice |
+| No earlier bill with the same CFDI UUID, or same date and total (within 0.01) | Paying twice |
 | The agent's own `needs_review` | The model saying it's unsure |
 
 Anything else is `needs_review` with the issue codes, so a reviewer sees why.
+
+When the lines match, the bill takes the invoice's own description (first 200 characters) and its
+amount rounded to cents, not the model's wording, which no check compares. If the lines have more
+than two decimals and add up to the subtotal before rounding, the difference that rounding makes
+goes to the largest line. An invoice without line items keeps the model's descriptions and is
+checked by its sum.
 
 ### 4. The tax line is added by code, not chosen by the model
 - MX: IVA goes to "IVA Acreditable", an asset: it is credited against IVA owed.
