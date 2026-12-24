@@ -24,8 +24,13 @@ check() {  # check "<label>" <command...>: run quietly, print PASS/FAIL and the 
 
 tf() { terraform -chdir="$REPO/infra/envs/dev" output -raw "$1"; }
 
-git_clean() { git fetch -q origin && [ -z "$(git status --porcelain --untracked-files=no)" ] \
-  && echo "$(git branch --show-current) @ $(git rev-parse --short HEAD), no local edits"; }
+git_clean() { local branch behind
+  git fetch -q origin && [ -z "$(git status --porcelain --untracked-files=no)" ] \
+    || { echo "local edits, or fetch failed"; return 1; }
+  branch="$(git branch --show-current)"
+  behind="$(git rev-list --count "HEAD..origin/$branch")" || return 1
+  [ "$behind" -eq 0 ] || { echo "$branch is $behind commit(s) behind origin: pull first"; return 1; }
+  echo "$branch @ $(git rev-parse --short HEAD), no local edits"; }
 tests() { uv run pytest -q 2>&1 | tail -n1 | grep -E '^[0-9]+ passed'; }
 aws_login() { aws sts get-caller-identity --query Account --output text >/dev/null && echo "signed in"; }
 state_machine() { aws stepfunctions describe-state-machine --state-machine-arn "$(tf state_machine_arn)" \
@@ -38,7 +43,10 @@ last_runs() { local s; s="$(aws stepfunctions list-executions --state-machine-ar
 alerts() { local arn; arn="$(aws sns list-topics --query "Topics[?ends_with(TopicArn,':invoiceflow-dev-alerts')].TopicArn" --output text)"
   aws sns list-subscriptions-by-topic --topic-arn "$arn" --query 'Subscriptions[].SubscriptionArn' \
     --output text | grep -qv PendingConfirmation && echo "email subscription confirmed"; }
-quickbooks() { uv run python scripts/qbo_smoke.py; }
+quickbooks() { local out  # qbo_smoke.py exits 0 even when a tax account is missing
+  out="$(uv run python scripts/qbo_smoke.py)" || return 1
+  ! grep '^Tax account .*: missing' <<<"$out" || return 1
+  echo "$out"; }
 vendor() { uv run python - <<'PY'
 import boto3
 from invoiceflow.agent.qbo import QboAuth, QuickBooksBooks

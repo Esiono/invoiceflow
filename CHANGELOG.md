@@ -52,6 +52,8 @@ versions follow [Semantic Versioning](https://semver.org/). Why each change was 
   sandbox (read-only, PASS/FAIL); `scripts/demo_prep.sh` logs in, runs it, and opens the README,
   Gmail, Step Functions and QuickBooks tabs; `scripts/demo_run.py` runs the demo with captions, opening
   each page at its step and waiting while a person presses Approve.
+  The demo stops with the invoice status if there is nothing to approve, and the preflight also
+  fails when the branch is behind origin or a tax account is missing.
 - `scripts/try_approval.py` prints only the S3 key, not the bucket name (it contains the AWS
   account ID); the demo scripts open the Step Functions list, not a URL with the state machine ARN.
 

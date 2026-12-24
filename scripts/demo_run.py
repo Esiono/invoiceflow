@@ -77,6 +77,10 @@ def main() -> int:
     )
     run(["scripts/try_approval.py"])
     iid = (REPO / ".last_try_approval").read_text().strip()
+    item = table.get_item(Key={"invoice_id": iid}, ConsistentRead=True).get("Item") or {}
+    if item.get("status") != "awaiting_approval":
+        print(f"\nStopped: status is {item.get('status', '?')!r}, so there is nothing to approve.")
+        return 1
     caption(
         "2. The proposal",
         "Vendor and accounts chosen by the agent; the IVA line is added by code.",
@@ -92,7 +96,7 @@ def main() -> int:
         pause=0,
     )
     deadline = time.time() + WAIT_APPROVAL_S
-    item: dict = {}
+    item = {}
     while time.time() < deadline:
         item = table.get_item(Key={"invoice_id": iid}).get("Item") or {}
         if item.get("status") not in ("awaiting_approval", "writing", None):
@@ -119,7 +123,8 @@ def main() -> int:
     run(["scripts/try_approval.py", "--status"])
     caption(
         "6. Audit trail",
-        "Each step appended one event, hash-chained to the one before; the chain verifies.",
+        "The proposal, the request, the decision and the write each added one event,",
+        "hash-chained to the one before; the chain verifies.",
         pause=pause,
     )
     open_tab(f"{README}#eval-results")
