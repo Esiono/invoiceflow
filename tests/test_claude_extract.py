@@ -197,3 +197,18 @@ def test_clean_document_is_not_flagged(pdf: Path):
 def test_schema_requires_the_flag():
     assert "contains_instructions" in INVOICE_JSON_SCHEMA["required"]
     assert INVOICE_JSON_SCHEMA["properties"]["contains_instructions"]["type"] == "boolean"
+
+
+def test_instructions_flag_survives_a_reply_that_fails_validation(pdf: Path):
+    bad = {**GOOD, "issue_date": "", "contains_instructions": True}
+    ok = {**GOOD, "contains_instructions": False}
+    client = FakeClient(reply(json.dumps(bad)), reply(json.dumps(ok)))
+    out = ClaudeExtractor(client, "anthropic", "haiku", fallback_tier="sonnet")(pdf)
+    assert out.instructions_detected and "INSTRUCTIONS_IN_DOCUMENT" in out.issues
+
+
+@pytest.mark.parametrize("text", ["[]", "null", '"text"', "7"])
+def test_a_reply_that_is_not_an_object_is_a_parse_error(pdf: Path, text: str):
+    with pytest.raises(ExtractionFailed) as exc:
+        ClaudeExtractor(FakeClient(reply(text)), "anthropic", "haiku")(pdf)
+    assert "PARSE_ERROR" in str(exc.value)
