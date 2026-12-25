@@ -7,15 +7,16 @@ is caught even if the model is confidently wrong.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
-from decimal import Decimal, InvalidOperation
+from dataclasses import asdict, dataclass, field, replace
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from invoiceflow.agent.books import Books, tax_id_match
-from invoiceflow.extraction.schema import Invoice
+from invoiceflow.extraction.schema import Invoice, LineItem
 from invoiceflow.validation.rules import KNOWN_CURRENCIES, SUPPORTED_COUNTRIES
 
 TOLERANCE = Decimal("0.01")
+CENT = Decimal("0.01")  # a bill is written in cents
 DUPLICATE_LOOKBACK = 50  # how many of the vendor's latest bills the duplicate check reads
 
 # Issue codes (stored with the proposal; a reviewer sees why it was held).
@@ -87,6 +88,23 @@ def _money(value: Any) -> Decimal | None:
     return amount if amount.is_finite() else None
 
 
+def _cents(amount: Decimal) -> Decimal:
+    return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _invoice_amounts(items: list[LineItem], subtotal: Decimal) -> list[Decimal]:
+    """The invoice's line amounts as the bill carries them: in cents. A CFDI may use six
+    decimals, and rounding line by line can move the sum away from a correct subtotal, so that
+    difference goes to the largest line. Lines already in cents are never adjusted."""
+    amounts = [_cents(item.amount) for item in items]
+    exact = sum((item.amount for item in items), Decimal("0"))
+    finer_than_cents = any(item.amount != _cents(item.amount) for item in items)
+    if finer_than_cents and abs(exact - subtotal) <= TOLERANCE:
+        largest = amounts.index(max(amounts))
+        amounts[largest] += _cents(subtotal) - sum(amounts, Decimal("0"))
+    return amounts
+
+
 def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Proposal:
     """Turn the agent's propose_bill input into a checked Proposal."""
     issues: list[str] = []
@@ -141,24 +159,35 @@ def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Pr
                 account_name=account.name if account else "",
             )
         )
+    # A matching sum is not enough: each line must carry the invoice's amount, in its order, or an
+    # amount can end up in another line's account. When they match, the bill takes the invoice's
+    # own text and amount: the model's wording is checked by nothing.
+    if invoice.line_items:
+        if [_cents(line.amount) for line in proposal.lines] != [
+            _cents(item.amount) for item in invoice.line_items
+        ]:
+            issues.append(LINES_DONT_MATCH_INVOICE)
+        else:
+            amounts = _invoice_amounts(invoice.line_items, invoice.subtotal)
+            proposal.lines = [
+                replace(line, description=item.description[:200], amount=amount)
+                for line, item, amount in zip(
+                    proposal.lines, invoice.line_items, amounts, strict=True
+                )
+            ]
     if (
         abs(sum((line.amount for line in proposal.lines), Decimal("0")) - invoice.subtotal)
         > TOLERANCE
     ):
         issues.append(LINES_DONT_MATCH_SUBTOTAL)
-    # A matching sum is not enough: each line must carry the invoice's amount, in its order, or an
-    # amount can end up in another line's account. Descriptions may be reworded, so not compared.
-    if invoice.line_items and [line.amount for line in proposal.lines] != [
-        item.amount for item in invoice.line_items
-    ]:
-        issues.append(LINES_DONT_MATCH_INVOICE)
 
     # Tax line: chosen by code from the issuer's country, never by the model.
     # MX: IVA you can credit is an asset; US: sales tax paid is an expense.
-    if invoice.tax_total > 0 and invoice.country in SUPPORTED_COUNTRIES:
+    tax_amount = _cents(invoice.tax_total)
+    if tax_amount > 0 and invoice.country in SUPPORTED_COUNTRIES:
         tax = books.tax_account(invoice.country)
         label = "IVA" if invoice.country == "MX" else "Sales tax"
-        proposal.lines.append(ProposedLine(label, invoice.tax_total, tax.id, tax.name))
+        proposal.lines.append(ProposedLine(label, tax_amount, tax.id, tax.name))
     proposal.total = sum((line.amount for line in proposal.lines), Decimal("0"))
     if abs(proposal.total - invoice.total) > TOLERANCE:
         issues.append(TOTAL_MISMATCH)
@@ -171,7 +200,10 @@ def build_proposal(answer: dict[str, Any], invoice: Invoice, books: Books) -> Pr
             *books.bills_on(vendor.id, invoice.issue_date),
         ]:
             same_ref = bool(invoice.uuid) and bill.ref.upper() == invoice.uuid
-            same_amount = bill.txn_date == invoice.issue_date and bill.total == invoice.total
+            # A written bill can be a cent away from the invoice total (rounded lines).
+            same_amount = (
+                bill.txn_date == invoice.issue_date and abs(bill.total - invoice.total) <= TOLERANCE
+            )
             if same_ref or same_amount:
                 issues.append(POSSIBLE_DUPLICATE)
                 break
